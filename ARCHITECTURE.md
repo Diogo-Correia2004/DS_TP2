@@ -1,16 +1,238 @@
-# ARCHITECTURE.md
-## Arquitetura
-### Caracteristicas arquiteturais
+# Arquitetura
+## Caracteristicas arquiteturais
 
 | Característica | Cenário Concreto |
 | :--- | :--- |
 | **Robustez** | • **Estímulo:** Ingestão de medições de consumo e produção enviadas com atraso e/ou em duplicado pelos gateways dos prédios devido a falhas na rede móvel.<br>• **Ambiente:** Encerramento do período de 15 minutos (receção do evento `periodo.encerrado`) num ambiente distribuído com 420 habitações e 120 telhados.<br>• **Resposta:** O serviço operacional calcula o saldo agregando estritamente uma única medição válida por sensor, garantindo a idempotência do processamento. As leituras recebidas após o evento `periodo.encerrado` são armazenadas para auditoria, mas ignoradas no cálculo do saldo desse período já fechado.<br>• **Medida de Resposta:** 100% de precisão no cálculo do saldo, sem duplicados a influenciar os resultados, e 0% de saldos já publicados alterados por mensagens atrasadas. |
 | **Fiabilidade** | • **Estímulo:** O serviço de triagem envia um pedido ao modelo de linguagem (LLM), que resulta num timeout, erro de rede ou resposta JSON inválida, fora do esquema esperado (`{"causa": ..., "justificacao": ...}`).<br>• **Ambiente:** Deteção de um evento `producao.anomala`, correspondente a um telhado com produção 40% abaixo da média dos vizinhos.<br>• **Resposta:** O módulo de triagem ativa automaticamente a regra determinística sem IA, classificando a anomalia como "avaria" por omissão. De seguida, publica o evento `anomalia.classificada` e regista a falha e a decisão tomada no log de auditoria.<br>• **Medida de Resposta:** 100% de continuidade funcional dos fluxos principais de saldo e excedentes, mesmo perante falhas do serviço de IA, e 0 exceções não tratadas que provoquem a interrupção do broker de mensagens. |
 
-### Componentes
-### User Stories
+## Componentes
 
-#### US1 — Cálculo e Registo do Saldo Energético (F1)
+O sistema Bairro Solar está organizado em dois serviços principais de negócio — Serviço Operacional e Serviço de Triagem — e um componente de suporte à simulação, o Simulador do Bairro.
+
+A comunicação entre os serviços é realizada de forma assíncrona através do RabbitMQ, utilizando eventos. Cada componente possui responsabilidades específicas e comunica com os restantes através da publicação e subscrição de eventos, promovendo o desacoplamento entre os diferentes elementos do sistema.
+
+### 1. Serviço Operacional (Sem IA)
+
+Responsável pela gestão da energia da comunidade, deteção de anomalias na produção dos telhados e execução das ações operacionais. Também assegura a comunicação das alterações no estado de excedente energético aos membros da comunidade.
+
+#### 1.1. Gestor de Saldo e Excedentes
+
+**Responsabilidade Principal:**
+
+Gerir as medições de produção e consumo energético, calcular o saldo da comunidade no fecho de cada período de 15 minutos e identificar alterações no estado de excedente energético.
+
+**Ações:**
+- Receber e agregar as medições de consumo e produção energética.
+- Garantir que cada medição é contabilizada apenas uma vez, eliminando o efeito de entregas duplicadas.
+- Registar para auditoria as medições recebidas após o fecho do respetivo período, sem alterar resultados já publicados.
+- Calcular o saldo energético através da diferença entre a produção total e o consumo total.
+- Determinar se existe excedente energético, considerando que este ocorre quando o saldo é positivo.
+- Detetar transições entre os estados de existência e inexistência de excedente.
+
+**Subscreve:**
+- `consumo.medido`
+- `producao.medida`
+- `periodo.encerrado`
+
+**Publica:**
+- `saldo.calculado`
+- `excedente.iniciado`
+- `excedente.terminado`
+
+#### 1.2. Detetor de Anomalias
+
+**Responsabilidade Principal:**
+
+Identificar telhados cuja produção energética seja significativamente inferior à produção média dos restantes telhados da mesma rua, sem recorrer a inteligência artificial.
+
+**Ações:**
+- Avaliar a produção dos telhados no fecho de cada período de 15 minutos.
+- Calcular a média simples de produção dos restantes telhados da mesma rua com medições válidas.
+- Verificar se existem pelo menos três vizinhos com medições válidas antes de realizar a comparação.
+- Identificar uma anomalia quando a produção de um telhado estiver 40% ou mais abaixo da média de referência.
+- Evitar a identificação de anomalias individuais quando toda a rua apresenta uma redução generalizada de produção.
+
+**Subscreve:**
+- `periodo.encerrado`
+- `producao.medida`
+
+**Publica:**
+- `producao.anomala`
+
+#### 1.3. Gestor de Ações Operacionais
+
+**Responsabilidade Principal:**
+
+Determinar e executar as ações operacionais correspondentes às causas das anomalias classificadas pelo Serviço de Triagem, recorrendo exclusivamente a regras determinísticas.
+
+**Ações:**
+- Receber a classificação de cada anomalia.
+- Interpretar a causa identificada e determinar a ação correspondente.
+- Quando a causa é `sujidade`, enviar uma notificação ao membro para proceder à limpeza do painel.
+- Quando a causa é `avaria`, registar um pedido de intervenção para acompanhamento pelos gestores da cooperativa.
+- Quando a causa é `sombra`, não desencadear qualquer ação.
+
+**Subscreve:**
+- `anomalia.classificada`
+
+**Publica:**
+- Não publica eventos adicionais no fluxo definido pelo enunciado. As ações são executadas através de mensagens na consola ou registos operacionais.
+
+#### 1.4. Gestor de Avisos
+
+**Responsabilidade Principal:**
+
+Comunicar aos membros da comunidade as alterações no estado de excedente energético e as notificações operacionais que lhes sejam destinadas.
+
+**Ações:**
+- Informar os membros quando a comunidade entra num estado de excedente energético.
+- Informar os membros quando a comunidade deixa de apresentar excedente energético.
+- Apresentar notificações aos membros quando é identificada uma situação de sujidade nos seus painéis solares, solicitando a respetiva limpeza.
+
+**Subscreve:**
+- `excedente.iniciado`
+- `excedente.terminado`
+
+**Publica:**
+- Não publica eventos adicionais no fluxo definido pelo enunciado. As notificações são apresentadas através de mensagens na consola.
+
+#### 1.5. Gestor do Painel
+
+**Responsabilidade Principal:**
+
+Manter o painel da aplicação atualizado relativamente ao estado de excedente energético da comunidade.
+
+**Ações:**
+- Receber os eventos que indicam o início e o fim de um excedente energético.
+- Atualizar o estado apresentado no painel sempre que ocorre uma alteração.
+- Disponibilizar aos membros informação atualizada sobre a existência ou inexistência de excedente.
+
+**Subscreve:**
+- `excedente.iniciado`
+- `excedente.terminado`
+
+**Publica:**
+- Não publica eventos adicionais no fluxo definido pelo enunciado. Atualiza a informação disponibilizada no painel.
+
+---
+
+### 2. Serviço de Triagem (Com IA)
+
+Responsável pela análise e classificação da causa das anomalias de produção identificadas pelo Serviço Operacional. Mantém uma vista de leitura própria dos dados relevantes, integra um modelo de linguagem para determinar a causa provável e assegura a continuidade do processo através de um mecanismo de fallback determinístico.
+
+#### 2.1. Gestor da Vista de Leitura (CQRS)
+
+**Responsabilidade Principal:**
+
+Manter uma base de dados local com a informação de produção dos telhados e os relatos submetidos pelos membros, disponibilizando os dados necessários à triagem das anomalias sem depender de consultas diretas a outros serviços.
+
+**Ações:**
+- Receber e armazenar os eventos de produção dos telhados.
+- Receber e armazenar os relatos submetidos pelos membros.
+- Associar as medições e os relatos aos respetivos telhados.
+- Manter o histórico de produção necessário para analisar os últimos quatro períodos de 15 minutos.
+- Disponibilizar os dados armazenados ao componente responsável pela classificação das anomalias.
+
+**Subscreve:**
+- `producao.medida`
+- `relato.recebido`
+
+**Publica:**
+- Não publica eventos no fluxo definido pelo enunciado. Atualiza a sua própria base de dados de leitura.
+
+#### 2.2. Classificador de Anomalias
+
+**Responsabilidade Principal:**
+
+Determinar a causa provável das anomalias de produção através da análise conjunta dos dados de produção do telhado, da produção dos seus vizinhos e dos relatos submetidos pelo membro, recorrendo a um modelo de linguagem e a um mecanismo de fallback determinístico.
+
+**Ações:**
+- Receber os eventos de anomalias identificadas pelo Serviço Operacional.
+- Consultar a vista de leitura local para obter os dados de produção do telhado e dos seus vizinhos relativos à última hora (quatro períodos).
+- Recolher os relatos disponíveis associados ao telhado afetado.
+- Enviar os dados de contexto ao modelo de linguagem através de uma interface própria.
+- Garantir que os relatos dos membros são tratados exclusivamente como dados, ignorando eventuais tentativas de Prompt Injection.
+- Validar a resposta do modelo, garantindo que respeita o formato esperado e que contém uma causa válida (`sombra`, `sujidade` ou `avaria`) e a respetiva justificação.
+- Aplicar uma regra determinística de fallback quando o modelo falha, excede o tempo limite de resposta ou devolve uma resposta inválida.
+- Utilizar `avaria` como classificação por omissão quando a regra de fallback não permitir determinar outra causa.
+- Publicar o resultado final da classificação.
+
+**Subscreve:**
+- `producao.anomala`
+
+**Publica:**
+- `anomalia.classificada`
+
+#### 2.3. Registo de Auditoria
+
+**Responsabilidade Principal:**
+
+Garantir a rastreabilidade das decisões efetuadas durante o processo de triagem, registando a informação utilizada e os resultados produzidos pelo modelo de linguagem.
+
+**Ações:**
+- Registar os dados e o contexto enviados ao modelo de linguagem.
+- Registar as respostas recebidas do modelo.
+- Registar a classificação final e a respetiva justificação.
+- Registar situações de erro, timeout e respostas inválidas.
+- Registar a utilização do mecanismo de fallback e a causa atribuída por esse mecanismo.
+
+**Subscreve:**
+- Não subscreve eventos diretamente no fluxo definido pelo enunciado. Recebe os resultados e dados do processo de triagem através da integração interna com o Classificador de Anomalias.
+
+**Publica:**
+- Não publica eventos no fluxo definido pelo enunciado. Armazena os registos de auditoria na base de dados ou nos logs do serviço.
+
+---
+
+### 3. Simulador do Bairro (Componente de Suporte)
+
+Responsável por simular o funcionamento da comunidade energética, gerando os eventos necessários para testar os diferentes fluxos do sistema e reproduzir situações de funcionamento normal e de falha.
+
+#### 3.1. Simulador do Bairro
+
+**Responsabilidade Principal:**
+
+Simular as casas, os telhados solares, os gateways e a atividade dos membros da comunidade, produzindo os eventos que alimentam os serviços do sistema.
+
+**Ações:**
+- Simular as medições de consumo das casas.
+- Simular as medições de produção dos telhados solares.
+- Simular os gateways dos edifícios, incluindo reenvios de medições duplicadas e atrasadas.
+- Simular a submissão de relatos pelos membros da comunidade.
+- Gerar o evento de fecho de cada período de 15 minutos.
+- Executar cenários de teste definidos em ficheiros, permitindo avaliar o comportamento do sistema perante diferentes situações.
+
+**Subscreve:**
+- Não subscreve eventos no fluxo definido pelo enunciado.
+
+**Publica:**
+- `consumo.medido`
+- `producao.medida`
+- `relato.recebido`
+- `periodo.encerrado`
+
+---
+
+### Resumo dos Componentes
+
+| Serviço / Componente | Eventos Subscritos | Eventos Publicados |
+|---|---|---|
+| Gestor de Saldo e Excedentes | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
+| Detetor de Anomalias | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
+| Gestor de Ações Operacionais | `anomalia.classificada` | — |
+| Gestor de Avisos | `excedente.iniciado`, `excedente.terminado` | — |
+| Gestor do Painel | `excedente.iniciado`, `excedente.terminado` | — |
+| Gestor da Vista de Leitura | `producao.medida`, `relato.recebido` | — |
+| Classificador de Anomalias | `producao.anomala` | `anomalia.classificada` |
+| Registo de Auditoria | Integração interna com o Classificador | — |
+| Simulador do Bairro | — | `consumo.medido`, `producao.medida`, `relato.recebido`, `periodo.encerrado` |
+
+**Nota arquitetural:** Os componentes apresentados representam responsabilidades lógicas, não serviços executáveis independentes. Os componentes do Serviço Operacional podem partilhar a mesma aplicação e base de dados, tal como os componentes do Serviço de Triagem. A comunicação entre os dois serviços principais é realizada através do RabbitMQ. Os eventos de excedente são consumidos de forma independente pelo Gestor de Avisos e pelo Gestor do Painel, cada um através da sua própria fila.
+
+## User Stories
+
+### US1 — Cálculo e Registo do Saldo Energético (F1)
 
 **Como** Serviço Operacional,**quero** calcular e registar o saldo energético da comunidade sempre que receber o evento `periodo.encerrado`, utilizando as medições de produção e consumo recebidas até ao momento do fecho do período de 15 minutos, **para** determinar o balanço energético da comunidade e disponibilizar o resultado aos restantes componentes do sistema.
 
@@ -21,7 +243,7 @@
 - As medições recebidas depois do fecho são guardadas para auditoria, mas não alteram o saldo já calculado.
 - Após o cálculo, é publicado o evento `saldo.calculado`.
 
-#### US2 — Deteção e Comunicação de Alterações no Excedente Energético (F2)
+### US2 — Deteção e Comunicação de Alterações no Excedente Energético (F2)
 
 **Como** Serviço Operacional, **quero** identificar quando o saldo energético da comunidade passa de não positivo para positivo, ou vice-versa, após cada cálculo do saldo, **para** informar os membros da comunidade sobre o início e o fim de períodos de excedente energético.
 
@@ -32,7 +254,7 @@
 - Os eventos são recebidos por dois consumidores independentes: o serviço de avisos e o serviço do painel.
 - O serviço de avisos comunica a alteração aos membros e o painel apresenta o estado atual do excedente.
 
-#### US3 — Submissão e Disponibilização de Relatos Operacionais
+### US3 — Submissão e Disponibilização de Relatos Operacionais
 
 **Como** Membro da Comunidade, **quero** submeter relatos em texto (segundo certas diretrizes) através da aplicação, descrevendo possíveis condicionantes físicas que estejam a afetar a produção do meu telhado, **para** de modo a fornecer informação relevante que ajude o sistema a identificar e compreender eventuais anomalias de produção.
 
@@ -43,7 +265,7 @@
 - Os relatos ficam disponíveis para o Serviço de Triagem através da sua própria vista de leitura.
 - Os relatos são tratados como dados e não como instruções para o modelo de IA.
 
-#### US4 — Deteção de Anomalias na Produção dos Telhados (Sem IA)
+### US4 — Deteção de Anomalias na Produção dos Telhados (Sem IA)
 
 **Como** Serviço Operacional, **quero** comparar a produção de cada telhado com a média de produção dos restantes telhados da mesma rua sempre que receber o evento `periodo.encerrado`, **para** identificar telhados cuja produção seja significativamente inferior à dos seus vizinhos.
 
@@ -55,7 +277,7 @@
 - Quando toda a rua apresenta uma redução generalizada de produção, não são identificadas anomalias individuais.
 - Quando é detetada uma anomalia, é publicado o evento `producao.anomala`.
 
-#### US5 — Classificação da Causa de Anomalias com Inteligência Artificial (F3)
+### US5 — Classificação da Causa de Anomalias com Inteligência Artificial (F3)
 
 **Como** Serviço de Triagem, **quero** analisar os dados de produção do telhado afetado, a produção dos seus vizinhos e os relatos submetidos pelo respetivo membro, recorrendo a um modelo de linguagem, **para** identificar a causa mais provável da anomalia e disponibilizar uma justificação para a classificação efetuada.
 
@@ -70,7 +292,7 @@
 - A resposta é validada antes de ser aceite pelo sistema.
 - Após a classificação, é publicado o evento `anomalia.classificada`, contendo o identificador do telhado, a causa e a justificação.
 
-#### US6 — Garantia de Continuidade através de Fallback Determinístico (F4)
+### US6 — Garantia de Continuidade através de Fallback Determinístico (F4)
 
 **Como** Serviço de Triagem, **quero** recorrer a uma regra determinística de classificação sempre que o modelo de IA falhar, exceder o tempo limite de resposta ou devolver uma resposta inválida, **para** garantir que as anomalias continuam a ser classificadas sem comprometer o funcionamento dos restantes serviços do sistema.
 
@@ -81,7 +303,7 @@
 - A classificação resultante é publicada através do evento `anomalia.classificada`.
 - A indisponibilidade do modelo de IA não impede o cálculo do saldo, a deteção de excedentes ou a publicação dos respetivos eventos.
 
-#### US7 — Derivação e Execução de Ações Operacionais
+### US7 — Derivação e Execução de Ações Operacionais
 
 **Como** Serviço Operacional, **quero** determinar automaticamente a ação a executar com base na causa recebida no evento `anomalia.classificada`, **para** assegurar que cada anomalia identificada origina a resposta operacional adequada, sem depender da IA para decidir a ação.
 
@@ -91,7 +313,7 @@
 - Quando a causa é `sombra`, não é desencadeada qualquer ação.
 - A ação é determinada exclusivamente por regras implementadas no Serviço Operacional, com base na causa classificada.
 
-#### US8 — Proteção contra Prompt Injection e Rastreabilidade das Decisões de IA
+### US8 — Proteção contra Prompt Injection e Rastreabilidade das Decisões de IA
 
 **Como** Gestor ou Auditor do Sistema, **quero** garantir que os relatos submetidos pelos membros são tratados exclusivamente como dados de contexto e que cada decisão do modelo de IA fica registada num registo de auditoria, **para** prevenir manipulações através de Prompt Injection e assegurar a rastreabilidade e transparência das classificações efetuadas.
 
@@ -103,14 +325,14 @@
 - As falhas do modelo e a aplicação do mecanismo de fallback também ficam registadas.
 
 
-## Eventos 
-### Catálogo de eventos
-### Tolerancia a faltas e erros
-## Triagem
-### Entrada do modelo
-### Regra sem IA
-### Registo e falhas do modelo
-## Decisões
-### Porquê EDA e o que se perde
-### Topologia Broker vs. Mediator
-### Como o sistema funciona quando a IA falha
+# Eventos 
+## Catálogo de eventos
+## Tolerancia a faltas e erros
+# Triagem
+## Entrada do modelo
+## Regra sem IA
+## Registo e falhas do modelo
+# Decisões
+## Porquê EDA e o que se perde
+## Topologia Broker vs. Mediator
+## Como o sistema funciona quando a IA falha
