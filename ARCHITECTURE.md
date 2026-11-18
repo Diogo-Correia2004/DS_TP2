@@ -522,7 +522,39 @@ Este catálogo segue rigorosamente os critérios exigidos: nome no passado/estad
 
 ```
 
-## Tolerancia a faltas e erros
+## Tolerância a Falhas e Fiabilidade no Processamento de Eventos
+
+Uma vez que o Bairro Solar utiliza uma arquitetura orientada a eventos, é necessário garantir que as mensagens não se perdem perante falhas temporárias e que a sua eventual entrega repetida não provoca o processamento duplicado da mesma informação.
+
+Para assegurar a fiabilidade da comunicação e do processamento, são consideradas as seguintes medidas:
+
+**1. Prevenção da perda de mensagens**
+
+- **Armazenamento temporário no Gateway:** quando não existe ligação à rede, os Gateways guardam localmente as medições ainda não enviadas. Quando a ligação é restabelecida, procedem ao seu envio para o RabbitMQ.
+- **Mensagens e filas persistentes:** as filas do RabbitMQ são configuradas como duráveis e as mensagens são publicadas como persistentes, permitindo preservar as mensagens perante reinícios do broker.
+- **Confirmação da publicação:** os produtores utilizam confirmações de publicação (*Publisher Confirms*) para verificar se o RabbitMQ recebeu as mensagens. Caso não obtenham confirmação, podem voltar a tentar o envio.
+- **Confirmação de processamento:** os consumidores utilizam confirmações explícitas (*acknowledgements*), confirmando a receção e o processamento de uma mensagem apenas depois de a operação correspondente ter sido concluída e os dados necessários terem sido guardados. Se um consumidor falhar antes dessa confirmação, a mensagem pode voltar a ser entregue.
+
+**2. Prevenção do processamento duplicado**
+
+- **Identificação única dos eventos:** cada evento possui um identificador único, permitindo reconhecer mensagens que já tenham sido processadas.
+- **Processamento idempotente:** os consumidores verificam se o evento já foi tratado antes de executar novamente a operação. Desta forma, uma mensagem recebida várias vezes produz o mesmo resultado que uma única entrega.
+- **Deduplicação das medições:** no cálculo do saldo energético, cada medição de produção ou consumo é contabilizada apenas uma vez, mesmo que seja reenviada pelo Gateway ou entregue repetidamente pelo RabbitMQ.
+- **Persistência do estado de processamento:** os identificadores dos eventos processados são guardados de forma persistente, permitindo manter o controlo de duplicados mesmo após o reinício de um serviço.
+
+**3. Tratamento de falhas e novas tentativas**
+
+- **Reentrega de mensagens:** quando um consumidor falha antes de confirmar o processamento, o RabbitMQ pode voltar a disponibilizar a mensagem para processamento.
+- **Novas tentativas controladas:** perante falhas temporárias, como indisponibilidade de um serviço ou de uma dependência externa, são realizadas novas tentativas de processamento, com intervalos progressivos entre tentativas.
+- **Fila de mensagens não processáveis (Dead-Letter Queue):** quando uma mensagem continua a falhar após o número máximo de tentativas definido, é encaminhada para uma fila própria, permitindo a sua análise e eventual reprocessamento sem bloquear o fluxo normal de eventos.
+- **Isolamento de falhas:** a indisponibilidade do modelo de IA não impede o funcionamento do Serviço Operacional. O Serviço de Triagem utiliza o mecanismo de fallback determinístico definido, garantindo a publicação de uma classificação mesmo quando o modelo falha.
+
+**4. Tratamento de medições atrasadas**
+
+As medições recebidas após o fecho do respetivo período de 15 minutos são identificadas e registadas para auditoria, não sendo contabilizadas novamente nem alterando saldos já calculados. Esta regra permite lidar com atrasos provocados por falhas de conectividade ou reenvios dos Gateways sem comprometer a consistência dos resultados.
+
+Em conjunto, estas medidas permitem ao Bairro Solar lidar com falhas temporárias, reentregas e duplicação de mensagens, garantindo maior fiabilidade e consistência no processamento dos eventos.
+
 # Triagem
 ## Entrada do modelo
 ## Regra sem IA
