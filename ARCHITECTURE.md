@@ -1,4 +1,5 @@
 # Arquitetura
+![Diagrama de Arquitetura do Bairro Solar](./DS_TP2.png)
 ## Caracteristicas arquiteturais
 
 | Característica | Cenário Concreto |
