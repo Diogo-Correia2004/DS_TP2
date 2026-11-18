@@ -560,6 +560,71 @@ Em conjunto, estas medidas permitem ao Bairro Solar lidar com falhas temporária
 ## Regra sem IA
 ## Registo e falhas do modelo
 # Decisões
-## Porquê EDA e o que se perde
+## Alternativas Arquiteturais Rejeitadas: Porquê EDA e o que se perde
+
+### 1. Arquitetura Distribuída em vez de uma Arquitetura com Quantum 1
+
+Uma arquitetura com *quantum 1* permitiria implementar todas as funcionalidades do Bairro Solar numa única aplicação, simplificando a comunicação interna, a gestão dos dados e a realização de operações transacionais. No entanto, também faria com que uma falha ou necessidade de alteração numa parte do sistema pudesse afetar a aplicação como um todo.
+
+Optou-se por uma arquitetura distribuída, organizada em dois serviços principais: Serviço Operacional e Serviço de Triagem. Esta separação permite isolar responsabilidades, nomeadamente o processamento energético e a deteção de anomalias, da classificação assistida por inteligência artificial.
+
+Desta forma, a indisponibilidade do modelo de IA não compromete o funcionamento das funcionalidades energéticas, e cada serviço pode evoluir e ser mantido de forma independente. A comunicação entre ambos é realizada através de eventos, reduzindo a dependência direta entre os serviços.
+
+Apesar destas vantagens, a distribuição introduz maior complexidade de implementação e operação, nomeadamente na comunicação entre serviços, na gestão de falhas, na consistência dos dados e na monitorização dos fluxos.
+
+### 2. Event-Driven Architecture em vez de Space-Based Architecture
+
+Entre as alternativas de arquitetura distribuída, foi escolhida a Event-Driven Architecture (EDA), em vez da Space-Based Architecture.
+
+A Space-Based Architecture é especialmente adequada a sistemas sujeitos a picos de carga muito elevados e imprevisíveis, nos quais uma base de dados central pode tornar-se um gargalo. Esta arquitetura procura contornar esse problema através da distribuição do processamento por várias unidades, recorrendo a estruturas de dados em memória replicadas ou distribuídas e à persistência assíncrona.
+
+No caso do Bairro Solar, embora existam medições frequentes provenientes de vários edifícios e telhados, não se prevê um volume de pedidos simultâneos suficientemente elevado para justificar a complexidade e os custos de uma infraestrutura baseada em memória distribuída. Além disso, o sistema necessita de conservar medições, saldos energéticos, relatos e registos de auditoria, sendo importante manter uma persistência fiável destes dados.
+
+A EDA adequa-se melhor ao problema, uma vez que as funcionalidades do sistema são desencadeadas por acontecimentos concretos, como a chegada de uma medição, o fecho de um período de 15 minutos ou a identificação de uma anomalia.
+
+Através da publicação e subscrição de eventos, os serviços conseguem reagir de forma assíncrona, sem necessitarem de conhecer diretamente os restantes consumidores. Por exemplo, quando é publicado o evento `excedente.iniciado`, tanto o Gestor de Avisos como o Gestor do Painel podem reagir independentemente ao mesmo acontecimento.
+
+Assim, a escolha da EDA privilegia o desacoplamento, a capacidade de evolução e a tolerância a falhas, em vez de otimizar o sistema para picos extremos de processamento em memória.
+
+### 3. Vantagens e Desvantagens da Event-Driven Architecture
+
+A escolha da EDA apresenta várias vantagens para o Bairro Solar:
+
+- **Desacoplamento entre componentes:** os produtores não precisam de conhecer os consumidores dos eventos. É possível adicionar novos consumidores sem alterar os componentes que publicam os eventos.
+- **Processamento assíncrono:** os serviços podem processar os acontecimentos de forma independente, sem obrigar o produtor a aguardar pela conclusão do processamento dos consumidores.
+- **Tolerância a falhas:** através da utilização de filas persistentes, confirmações de publicação e processamento, e mecanismos de reentrega, é possível lidar com indisponibilidades temporárias sem perder necessariamente as mensagens.
+- **Escalabilidade independente:** os serviços podem ser escalados de acordo com as necessidades específicas de processamento.
+- **Evolutibilidade:** novas funcionalidades podem ser adicionadas através da subscrição de eventos já existentes, reduzindo alterações nos componentes produtores.
+
+No entanto, esta abordagem também apresenta algumas desvantagens:
+
+- **Consistência eventual:** como os eventos são processados de forma assíncrona, pode existir um intervalo de tempo entre a publicação de um evento e a atualização de todos os componentes interessados.
+- **Maior complexidade na gestão de falhas:** é necessário lidar com reentregas, mensagens duplicadas, mensagens não processáveis e eventuais falhas durante o processamento.
+- **Dificuldade de monitorização e depuração:** como o processamento está distribuído por vários componentes, torna-se mais difícil acompanhar um fluxo completo e identificar a origem de um problema.
+- **Ausência de uma visão central do fluxo:** numa topologia baseada em coreografia, nenhum componente controla diretamente o estado global de todo o processo.
+- **Necessidade de idempotência:** os consumidores devem estar preparados para receber o mesmo evento mais do que uma vez, evitando executar operações duplicadas.
+
+No Bairro Solar, estas desvantagens são consideradas aceitáveis face aos benefícios obtidos. A maioria dos processos não exige uma resposta imediata de todos os componentes, permitindo que, por exemplo, a atualização do painel ou a classificação de uma anomalia ocorram de forma assíncrona. Além disso, a separação entre o Serviço Operacional e o Serviço de Triagem permite isolar a utilização de inteligência artificial das funcionalidades essenciais de gestão energética.
+
+Assim, apesar de a EDA introduzir maior complexidade na comunicação, na gestão de falhas e na consistência dos dados, considera-se que as vantagens do desacoplamento e da independência entre serviços justificam esta escolha para o Bairro Solar.
+
 ## Topologia Broker vs. Mediator
+
+Na topologia **Broker**, os componentes produtores publicam eventos no broker, que é responsável por os distribuir pelos consumidores interessados. Os produtores não precisam de conhecer os consumidores, nem de controlar o processamento que ocorre após a publicação. Cada consumidor reage de forma independente aos eventos que recebe.
+
+Na topologia **Mediator**, existe um componente central, denominado Mediator, que coordena a execução dos diferentes passos de um fluxo. Este componente conhece a sequência de processamento e determina quais os componentes que devem ser invocados, podendo também gerir a coordenação entre as várias etapas.
+
+No Bairro Solar, optou-se pela topologia **Broker**, recorrendo ao RabbitMQ como intermediário de comunicação. Esta decisão justifica-se pelo facto de os principais fluxos do sistema serem desencadeados por eventos e envolverem componentes que podem reagir de forma independente.
+
+Por exemplo, quando é publicado o evento `excedente.iniciado`, tanto o Gestor de Avisos como o Gestor do Painel recebem o evento e executam as respetivas responsabilidades, sem existir um componente central a coordenar estas ações. De forma semelhante, o evento `periodo.encerrado` desencadeia independentemente o cálculo do saldo energético e a deteção de anomalias.
+
+A utilização de um Mediator implicaria introduzir um componente adicional responsável por coordenar estes fluxos, aumentando o acoplamento em torno desse componente e criando uma dependência central na execução dos processos. Esta centralização não se justifica, uma vez que os fluxos definidos não exigem uma coordenação global complexa entre os diferentes componentes.
+
+Apesar disso, a topologia Broker apresenta algumas limitações. Como não existe um coordenador central, a sequência e o estado global dos processos não são controlados por um único componente. A lógica de cada etapa fica distribuída pelos respetivos consumidores, tornando necessário assegurar uma gestão adequada dos eventos, das falhas e das reentregas.
+
+Assim, a topologia Broker foi considerada mais adequada ao Bairro Solar, por permitir uma comunicação assíncrona e desacoplada, mantendo os componentes independentes e facilitando a introdução de novos consumidores sem alterações nos produtores dos eventos.
+
 ## Como o sistema funciona quando a IA falha
+Caso a IA não responda dentro do tempo esperado ou devolva uma resposta inválida, o sistema aplica uma regra de fallback sem recurso à inteligência artificial. De acordo com a regra definida pelo grupo, nestas situações a anomalia é classificada com a causa avaria.
+
+Desta forma, o processo pode continuar mesmo quando o serviço de IA está indisponível, sem bloquear o tratamento das anomalias. A classificação resultante é posteriormente publicada através do evento anomalia.classificada, seguindo o fluxo normal de tratamento.
