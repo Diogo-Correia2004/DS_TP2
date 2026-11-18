@@ -218,8 +218,8 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 
 | Serviço / Componente | Eventos Subscritos | Eventos Publicados |
 |---|---|---|
-| Gestor de Saldo e Excedentes | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
-| Detetor de Anomalias | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
+| BalanceCalculator | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
+| ProducionAnomalyDectector | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
 | Gestor de Ações Operacionais | `anomalia.classificada` | — |
 | Gestor de Avisos | `excedente.iniciado`, `excedente.terminado` | — |
 | Gestor do Painel | `excedente.iniciado`, `excedente.terminado` | — |
@@ -229,6 +229,10 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 | Simulador do Bairro | — | `consumo.medido`, `producao.medida`, `relato.recebido`, `periodo.encerrado` |
 
 **Nota arquitetural:** Os componentes apresentados representam responsabilidades lógicas, não serviços executáveis independentes. Os componentes do Serviço Operacional podem partilhar a mesma aplicação e base de dados, tal como os componentes do Serviço de Triagem. A comunicação entre os dois serviços principais é realizada através do RabbitMQ. Os eventos de excedente são consumidos de forma independente pelo Gestor de Avisos e pelo Gestor do Painel, cada um através da sua própria fila.
+
+### Grafico CHAT
+
+![Grafico Ideia com base no que fizemos a mao no figma](mermaid-diagram_com_membros.png)
 
 ## User Stories
 
