@@ -121,7 +121,7 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 
 Responsável pela análise e classificação da causa das anomalias de produção identificadas pelo Serviço Operacional. Mantém uma vista de leitura própria dos dados relevantes, integra um modelo de linguagem para determinar a causa provável e assegura a continuidade do processo através de um mecanismo de fallback determinístico.
 
-#### 2.1. Gestor da Vista de Leitura (CQRS)
+#### 2.1. Vista de Leitura (CQRS)
 
 **Responsabilidade Principal:**
 
@@ -248,9 +248,8 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 
 **Nota arquitetural:** Os componentes apresentados representam responsabilidades lógicas, não serviços executáveis independentes. Os componentes do Serviço Operacional podem partilhar a mesma aplicação e base de dados, tal como os componentes do Serviço de Triagem. A comunicação entre os dois serviços principais é realizada através do RabbitMQ. Os eventos de excedente são consumidos de forma independente pelo Gestor de Avisos e pelo Gestor do Painel, cada um através da sua própria fila.
 
-### Grafico CHAT
+### Diagrama do fluxo do sistema
 
-![Grafico Ideia com base no que fizemos a mao no figma](mermaid-diagram_com_membros.png)
 
 ## User Stories
 
@@ -349,6 +348,177 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 
 # Eventos 
 ## Catálogo de eventos
+Com base na excelente descrição dos componentes e fluxos que estruturaste, aqui tens o **Catálogo de Eventos** formatado e pronto a inserir na secção correspondente do teu `ARCHITECTURE.md`.
+
+Este catálogo segue rigorosamente os critérios exigidos: nome no passado/estado, produtor, consumidores e o payload (conteúdo) inferido de cada evento.
+
+---
+
+## Catálogo de Eventos
+
+### 1. `consumo.medido`
+
+* **Produtor:** Simulador do Bairro
+* **Consumidores:** `BalanceCalculator` (Serviço Operacional)
+* **Conteúdo (Payload):**
+```json
+{
+  "casa_id": "string",
+  "periodo_id": "string",
+  "valor_kw": "float"
+}
+
+```
+
+
+
+### 2. `producao.medida`
+
+* **Produtor:** Simulador do Bairro
+* **Consumidores:**
+* `BalanceCalculator` (Serviço Operacional)
+* `ProducionAnomalyDectector` (Serviço Operacional)
+* `Vista de Leitura (CQRS)` (Serviço de Triagem)
+
+
+* **Conteúdo (Payload):**
+```json
+{
+  "telhado_id": "string",
+  "rua_id": "string",
+  "periodo_id": "string",
+  "valor_kw": "float"
+}
+
+```
+
+
+
+### 3. `relato.recebido`
+
+- **Produtor:** Simulador do Bairro (Simulação da Aplicação dos Membros)[cite: 2, 3]
+- **Consumidores:** `Vista de Leitura (CQRS)` (Serviço de Triagem)[cite: 2, 3]
+- **Conteúdo (Payload):**
+```json
+{
+  "telhado_id": "string",
+  "casa_id": "string",
+  "texto_relato": "string",
+  "timestamp": "string"
+}
+
+```
+
+
+
+### 4. `periodo.encerrado`
+
+* **Produtor:** Simulador do Bairro
+* **Consumidores:**
+* `BalanceCalculator` (Serviço Operacional)
+* `ProducionAnomalyDectector` (Serviço Operacional)
+
+
+* **Conteúdo (Payload):**
+```json
+{
+  "periodo_id": "string",
+  "timestamp": "string"
+}
+
+```
+
+
+
+### 5. `saldo.calculado`
+
+* **Produtor:** `BalanceCalculator` (Serviço Operacional)
+* **Consumidores:** Registos / Logs do sistema
+* **Conteúdo (Payload):**
+```json
+{
+  "periodo_id": "string",
+  "producao_total_kw": "float",
+  "consumo_total_kw": "float",
+  "saldo_kw": "float"
+}
+
+```
+
+
+
+### 6. `excedente.iniciado`
+
+* **Produtor:** `BalanceCalculator` (Serviço Operacional)
+* **Consumidores:**
+* `WarningNotificator` (fila independente)
+* `PanelExedent` (fila independente)
+
+
+* **Conteúdo (Payload):**
+```json
+{
+  "periodo_id": "string",
+  "saldo_kw": "float",
+  "timestamp": "string"
+}
+
+```
+
+
+
+### 7. `excedente.terminado`
+
+* **Produtor:** `BalanceCalculator` (Serviço Operacional)
+* **Consumidores:**
+* `WarningNotificator` (fila independente)
+* `PanelExedent` (fila independente)
+
+
+* **Conteúdo (Payload):**
+```json
+{
+  "periodo_id": "string",
+  "timestamp": "string"
+}
+
+```
+
+
+
+### 8. `producao.anomala`
+
+* **Produtor:** `ProducionAnomalyDectector` (Serviço Operacional)
+* **Consumidores:** `Classificador de Anomalias` (Serviço de Triagem)
+* **Conteúdo (Payload):**
+```json
+{
+  "telhado_id": "string",
+  "rua_id": "string",
+  "periodo_id": "string",
+  "producao_telhado_kw": "float",
+  "media_vizinhos_kw": "float"
+}
+
+```
+
+
+
+### 9. `anomalia.classificada`
+
+* **Produtor:** `Classificador de Anomalias` (Serviço de Triagem)
+* **Consumidores:** `ProblemResolver` (Serviço Operacional)
+* **Conteúdo (Payload):**
+```json
+{
+  "telhado_id": "string",
+  "periodo_id": "string",
+  "causa": "sombra | sujidade | avaria",
+  "justificacao": "string"
+}
+
+```
+
 ## Tolerancia a faltas e erros
 # Triagem
 ## Entrada do modelo
