@@ -230,6 +230,10 @@ Simular as casas, os telhados solares, os gateways e a atividade dos membros da 
 
 **Nota arquitetural:** Os componentes apresentados representam responsabilidades lógicas, não serviços executáveis independentes. Os componentes do Serviço Operacional podem partilhar a mesma aplicação e base de dados, tal como os componentes do Serviço de Triagem. A comunicação entre os dois serviços principais é realizada através do RabbitMQ. Os eventos de excedente são consumidos de forma independente pelo Gestor de Avisos e pelo Gestor do Painel, cada um através da sua própria fila.
 
+### Grafico CHAT
+
+![Grafico Ideia com base no que fizemos a mao no figma](mermaid-diagram_com_membros.png)
+
 ## User Stories
 
 ### US1 — Cálculo e Registo do Saldo Energético (F1)
