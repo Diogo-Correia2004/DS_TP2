@@ -60,7 +60,7 @@ Identificar telhados cuja produção energética seja significativamente inferio
 **Publica:**
 - `producao.anomala`
 
-#### 1.3. Gestor de Ações Operacionais
+#### 1.3. ProblemResolver
 
 **Responsabilidade Principal:**
 
@@ -79,7 +79,7 @@ Determinar e executar as ações operacionais correspondentes às causas das ano
 **Publica:**
 - Não publica eventos adicionais no fluxo definido pelo enunciado. As ações são executadas através de mensagens na consola ou registos operacionais.
 
-#### 1.4. Gestor de Avisos
+#### 1.4. WarningNotificator
 
 **Responsabilidade Principal:**
 
@@ -97,7 +97,7 @@ Comunicar aos membros da comunidade as alterações no estado de excedente energ
 **Publica:**
 - Não publica eventos adicionais no fluxo definido pelo enunciado. As notificações são apresentadas através de mensagens na consola.
 
-#### 1.5. Gestor do Painel
+#### 1.5. Panel Exedent
 
 **Responsabilidade Principal:**
 
@@ -164,7 +164,7 @@ Determinar a causa provável das anomalias de produção através da análise co
 **Publica:**
 - `anomalia.classificada`
 
-#### 2.3. Registo de Auditoria
+#### 2.3. DecisionRegister
 
 **Responsabilidade Principal:**
 
@@ -220,12 +220,12 @@ Simular as casas, os telhados solares, os gateways e a atividade dos membros da 
 |---|---|---|
 | BalanceCalculator | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
 | ProducionAnomalyDectector | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
-| Gestor de Ações Operacionais | `anomalia.classificada` | — |
-| Gestor de Avisos | `excedente.iniciado`, `excedente.terminado` | — |
-| Gestor do Painel | `excedente.iniciado`, `excedente.terminado` | — |
-| Gestor da Vista de Leitura | `producao.medida`, `relato.recebido` | — |
+| ProblemResolver | `anomalia.classificada` | — |
+| WarningNotificator | `excedente.iniciado`, `excedente.terminado` | — |
+| PanelExedent | `excedente.iniciado`, `excedente.terminado` | — |
+| Vista de Leitura (CQRS) | `producao.medida`, `relato.recebido` | — |
 | Classificador de Anomalias | `producao.anomala` | `anomalia.classificada` |
-| Registo de Auditoria | Integração interna com o Classificador | — |
+| DecisionRegister | Integração interna com o Classificador | — |
 | Simulador do Bairro | — | `consumo.medido`, `producao.medida`, `relato.recebido`, `periodo.encerrado` |
 
 **Nota arquitetural:** Os componentes apresentados representam responsabilidades lógicas, não serviços executáveis independentes. Os componentes do Serviço Operacional podem partilhar a mesma aplicação e base de dados, tal como os componentes do Serviço de Triagem. A comunicação entre os dois serviços principais é realizada através do RabbitMQ. Os eventos de excedente são consumidos de forma independente pelo Gestor de Avisos e pelo Gestor do Painel, cada um através da sua própria fila.
