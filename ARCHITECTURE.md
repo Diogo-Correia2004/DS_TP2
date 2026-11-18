@@ -539,7 +539,7 @@ Para assegurar a fiabilidade da comunicação e do processamento, são considera
 
 - **Identificação única dos eventos:** cada evento possui um identificador único, permitindo reconhecer mensagens que já tenham sido processadas.
 - **Processamento idempotente:** os consumidores verificam se o evento já foi tratado antes de executar novamente a operação. Desta forma, uma mensagem recebida várias vezes produz o mesmo resultado que uma única entrega.
-- **Deduplicação das medições:** no cálculo do saldo energético, cada medição de produção ou consumo é contabilizada apenas uma vez, mesmo que seja reenviada pelo Gateway ou entregue repetidamente pelo RabbitMQ.
+- **Desduplicação das medições:** no cálculo do saldo energético, cada medição de produção ou consumo é contabilizada apenas uma vez, mesmo que seja reenviada pelo Gateway ou entregue repetidamente pelo RabbitMQ.
 - **Persistência do estado de processamento:** os identificadores dos eventos processados são guardados de forma persistente, permitindo manter o controlo de duplicados mesmo após o reinício de um serviço.
 
 **3. Tratamento de falhas e novas tentativas**
