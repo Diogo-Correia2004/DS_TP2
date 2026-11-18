@@ -16,7 +16,7 @@ A comunicação entre os serviços é realizada de forma assíncrona através do
 
 Responsável pela gestão da energia da comunidade, deteção de anomalias na produção dos telhados e execução das ações operacionais. Também assegura a comunicação das alterações no estado de excedente energético aos membros da comunidade.
 
-#### 1.1. Gestor de Saldo e Excedentes
+#### 1.1. BalanceCalculator
 
 **Responsabilidade Principal:**
 
@@ -40,7 +40,7 @@ Gerir as medições de produção e consumo energético, calcular o saldo da com
 - `excedente.iniciado`
 - `excedente.terminado`
 
-#### 1.2. Detetor de Anomalias
+#### 1.2. ProducionAnomalyDectector
 
 **Responsabilidade Principal:**
 
@@ -218,8 +218,8 @@ Simular as casas, os telhados solares, os gateways e a atividade dos membros da 
 
 | Serviço / Componente | Eventos Subscritos | Eventos Publicados |
 |---|---|---|
-| Gestor de Saldo e Excedentes | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
-| Detetor de Anomalias | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
+| BalanceCalculator | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
+| ProducionAnomalyDectector | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
 | Gestor de Ações Operacionais | `anomalia.classificada` | — |
 | Gestor de Avisos | `excedente.iniciado`, `excedente.terminado` | — |
 | Gestor do Painel | `excedente.iniciado`, `excedente.terminado` | — |
