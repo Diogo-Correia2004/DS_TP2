@@ -14,7 +14,10 @@ A comunicação entre os serviços é realizada de forma assíncrona através do
 
 ### 1. Serviço Operacional (Sem IA)
 
-Responsável pela gestão da energia da comunidade, deteção de anomalias na produção dos telhados e execução das ações operacionais. Também assegura a comunicação das alterações no estado de excedente energético aos membros da comunidade.
+
+O Serviço Operacional é  o principal responsável pela gestão energética da comunidade, pelo cálculo rigoroso do saldo comunitário, pela deteção estatística de anomalias de produção e pela execução automatizada das ações operacionais subsequentes, sendo composto pelos componentes BalanceCalculator, ProductionAnomalyDectector e ActionDispatcher.
+
+Para assegurar a robustez, a idempotência e a integridade temporal num ambiente distribuído sujeito a atrasos de rede e reenvios de mensagens, este serviço integra uma base de dados local (SQLite) dedicada. Esta persistência local desempenha um papel crítico em várias vertentes operacionais.
 
 #### 1.1. BalanceCalculator
 
@@ -40,7 +43,7 @@ Gerir as medições de produção e consumo energético, calcular o saldo da com
 - `excedente.iniciado`
 - `excedente.terminado`
 
-#### 1.2. ProducionAnomalyDectector
+#### 1.2. ProductionAnomalyDectector
 
 **Responsabilidade Principal:**
 
@@ -60,11 +63,11 @@ Identificar telhados cuja produção energética seja significativamente inferio
 **Publica:**
 - `producao.anomala`
 
-#### 1.3. ProblemResolver
+#### 1.3. ActionDispatcher
 
 **Responsabilidade Principal:**
 
-Determinar e executar as ações operacionais correspondentes às causas das anomalias classificadas pelo Serviço de Triagem, recorrendo exclusivamente a regras determinísticas.
+É um consumidor , que tem como objetivo ,validar as anomalias classificadas pelo Serviço de Triagem e reagiar consoante o tipo de anomalia, enviando notificações ou não aos utilizadores correspondentes, recorrendo exclusivamente a regras determinísticas.
 
 **Ações:**
 - Receber a classificação de cada anomalia.
@@ -119,7 +122,7 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 
 ### 2. Serviço de Triagem (Com IA)
 
-Responsável pela análise e classificação da causa das anomalias de produção identificadas pelo Serviço Operacional. Mantém uma vista de leitura própria dos dados relevantes, integra um modelo de linguagem para determinar a causa provável e assegura a continuidade do processo através de um mecanismo de fallback determinístico.
+O Serviço de Triagem (Com IA) é o principal responsável pela análise e diagnóstico inteligente das anomalias de produção identificadas no sistema, cruzando dados de telemetria, histórico recente e relatos dos membros para determinar a causa raiz através de um modelo de linguagem, sendo composto pelos componentes Vista de Leitura (CQRS), Classificador de Anomalias e DecisionRegister.
 
 #### 2.1. Vista de Leitura (CQRS)
 
@@ -237,8 +240,8 @@ Manter o painel da aplicação atualizado relativamente ao estado de excedente e
 | Serviço / Componente | Eventos Subscritos | Eventos Publicados |
 |---|---|---|
 | BalanceCalculator | `consumo.medido`, `producao.medida`, `periodo.encerrado` | `saldo.calculado`, `excedente.iniciado`, `excedente.terminado` |
-| ProducionAnomalyDectector | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
-| ProblemResolver | `anomalia.classificada` | — |
+| ProductionAnomalyDectector | `periodo.encerrado`, `producao.medida` | `producao.anomala` |
+| ActionDispatcher | `anomalia.classificada` | — |
 | WarningNotificator | `excedente.iniciado`, `excedente.terminado` | — |
 | PanelExedent | `excedente.iniciado`, `excedente.terminado` | — |
 | Vista de Leitura (CQRS) | `producao.medida`, `relato.recebido` | — |
@@ -377,7 +380,7 @@ Este catálogo segue rigorosamente os critérios exigidos: nome no passado/estad
 * **Produtor:** Simulador do Bairro
 * **Consumidores:**
 * `BalanceCalculator` (Serviço Operacional)
-* `ProducionAnomalyDectector` (Serviço Operacional)
+* `ProductionAnomalyDectector` (Serviço Operacional)
 * `Vista de Leitura (CQRS)` (Serviço de Triagem)
 
 
@@ -416,7 +419,7 @@ Este catálogo segue rigorosamente os critérios exigidos: nome no passado/estad
 * **Produtor:** Simulador do Bairro
 * **Consumidores:**
 * `BalanceCalculator` (Serviço Operacional)
-* `ProducionAnomalyDectector` (Serviço Operacional)
+* `ProductionAnomalyDectector` (Serviço Operacional)
 
 
 * **Conteúdo (Payload):**
@@ -488,7 +491,7 @@ Este catálogo segue rigorosamente os critérios exigidos: nome no passado/estad
 
 ### 8. `producao.anomala`
 
-* **Produtor:** `ProducionAnomalyDectector` (Serviço Operacional)
+* **Produtor:** `ProductionAnomalyDectector` (Serviço Operacional)
 * **Consumidores:** `Classificador de Anomalias` (Serviço de Triagem)
 * **Conteúdo (Payload):**
 ```json
@@ -507,7 +510,7 @@ Este catálogo segue rigorosamente os critérios exigidos: nome no passado/estad
 ### 9. `anomalia.classificada`
 
 * **Produtor:** `Classificador de Anomalias` (Serviço de Triagem)
-* **Consumidores:** `ProblemResolver` (Serviço Operacional)
+* **Consumidores:** `ActionDispatcher` (Serviço Operacional)
 * **Conteúdo (Payload):**
 ```json
 {
