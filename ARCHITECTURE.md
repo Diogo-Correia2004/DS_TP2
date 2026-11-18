@@ -185,6 +185,7 @@ Garantir a rastreabilidade das decisões efetuadas durante o processo de triagem
 
 ---
 
+
 ### 3. Simulador do Bairro (Componente de Suporte)
 
 Responsável por simular o funcionamento da comunidade energética, gerando os eventos necessários para testar os diferentes fluxos do sistema e reproduzir situações de funcionamento normal e de falha.
@@ -213,6 +214,23 @@ Simular as casas, os telhados solares, os gateways e a atividade dos membros da 
 - `periodo.encerrado`
 
 ---
+### 4 Panel Exedent
+
+**Responsabilidade Principal:**
+
+Manter o painel da aplicação atualizado relativamente ao estado de excedente energético da comunidade.
+
+**Ações:**
+- Receber os eventos que indicam o início e o fim de um excedente energético.
+- Atualizar o estado apresentado no painel sempre que ocorre uma alteração.
+- Disponibilizar aos membros informação atualizada sobre a existência ou inexistência de excedente.
+
+**Subscreve:**
+- `excedente.iniciado`
+- `excedente.terminado`
+
+**Publica:**
+- Não publica eventos adicionais no fluxo definido pelo enunciado. Atualiza a informação disponibilizada no painel.
 
 ### Resumo dos Componentes
 
