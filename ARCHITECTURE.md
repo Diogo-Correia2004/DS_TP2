@@ -650,7 +650,6 @@ Desta forma, o processo pode continuar mesmo quando o serviço de IA está indis
 ```text
 src/
 ├── app/
-├── docker-compose.yml
 ├── eventos/
 ├── servico_operacional/
 │   ├── data/
@@ -660,26 +659,28 @@ src/
 │   ├── anomaly_detector/
 │   ├── action_dispatcher/
 │   ├── warning_notificator/
-│   └── panel_excedent/
+│   ├── panel_excedent/
+│   └── infrastructure/
 ├── servico_triagem/
 │   ├── data/
 │   ├── read_model/
 │   ├── anomaly_classifier/
-│   └── decision_register/
+│   ├── decision_register/
+│   └── infrastructure/
 ├── simulador_bairro/
 │   ├── casas/
 │   ├── telhados/
 │   └── gateways/
-├── evals/
-└── tests/
+evals/
+tests/
+docker-compose.yml
 ```
 
 ## Estrutura low level do Repositório
 ```text
 src/
 ├── app/
-├── docker-compose.yml
-└── eventos/
+├── eventos/
 │       ├── ConsumoMedidoEvent.java
 │       ├── ProducaoMedidaEvent.java
 │       ├── RelatoRecebidoEvent.java
