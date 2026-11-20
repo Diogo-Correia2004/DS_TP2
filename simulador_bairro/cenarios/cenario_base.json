@@ -1,0 +1,49 @@
+{
+  "nome_cenario": "cenario_base_bairro_solar",
+  "descricao": "Cenário base para validação ponta a ponta com 4 telhados (3 normais e 1 com sombra por andaime), 4 casas, duplicados e atrasos de gateway.",
+  "periodos": [
+    {
+      "periodo_id": "p_01",
+      "timestamp": "2026-11-20T10:15:00Z",
+      "duracao_pausa_ms": 3000,
+      "casas": [
+        { "casa_id": "casa_101", "rua_id": "rua_do_sol", "valor_kw": 2.2, "duplicar": true, "atrasar": false },
+        { "casa_id": "casa_102", "rua_id": "rua_do_sol", "valor_kw": 1.8, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_103", "rua_id": "rua_do_sol", "valor_kw": 3.1, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_104", "rua_id": "rua_do_sol", "valor_kw": 1.9, "duplicar": false, "atrasar": true }
+      ],
+      "telhados": [
+        { "telhado_id": "telhado_1", "rua_id": "rua_do_sol", "valor_kw": 4.5, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_2", "rua_id": "rua_do_sol", "valor_kw": 4.6, "duplicar": true, "atrasar": false },
+        { "telhado_id": "telhado_3", "rua_id": "rua_do_sol", "valor_kw": 1.2, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_4", "rua_id": "rua_do_sol", "valor_kw": 4.4, "duplicar": false, "atrasar": true }
+      ],
+      "relatos": [
+        {
+          "telhado_id": "telhado_3",
+          "casa_id": "casa_103",
+          "texto_relato": "Montaram hoje um andaime alto para obras na fachada do prédio do lado que começou a tapar o sol dos nossos painéis.",
+          "timestamp": "2026-11-20T10:05:00Z"
+        }
+      ]
+    },
+    {
+      "periodo_id": "p_02",
+      "timestamp": "2026-11-20T10:30:00Z",
+      "duracao_pausa_ms": 3000,
+      "casas": [
+        { "casa_id": "casa_101", "rua_id": "rua_do_sol", "valor_kw": 2.5, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_102", "rua_id": "rua_do_sol", "valor_kw": 2.0, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_103", "rua_id": "rua_do_sol", "valor_kw": 2.8, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_104", "rua_id": "rua_do_sol", "valor_kw": 2.1, "duplicar": false, "atrasar": false }
+      ],
+      "telhados": [
+        { "telhado_id": "telhado_1", "rua_id": "rua_do_sol", "valor_kw": 4.8, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_2", "rua_id": "rua_do_sol", "valor_kw": 4.7, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_3", "rua_id": "rua_do_sol", "valor_kw": 1.0, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_4", "rua_id": "rua_do_sol", "valor_kw": 4.6, "duplicar": false, "atrasar": false }
+      ],
+      "relatos": []
+    }
+  ]
+}
