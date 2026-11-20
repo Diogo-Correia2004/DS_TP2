@@ -7,6 +7,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -58,13 +60,19 @@ public class ActionRepository {
     }
 
     public Optional<MembroInfo> findMembroByTelhado(String telhadoId) throws SQLException {
+        List<MembroInfo> membros = findMembrosByTelhado(telhadoId);
+        return membros.isEmpty() ? Optional.empty() : Optional.of(membros.get(0));
+    }
+
+    public List<MembroInfo> findMembrosByTelhado(String telhadoId) throws SQLException {
         String sql = "SELECT casa_id, telhado_id, rua_id, nome_membro, contacto FROM membros WHERE telhado_id = ?";
+        List<MembroInfo> list = new java.util.ArrayList<>();
         try (Connection conn = databaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, telhadoId);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(new MembroInfo(
+                while (rs.next()) {
+                    list.add(new MembroInfo(
                             rs.getString("casa_id"),
                             rs.getString("telhado_id"),
                             rs.getString("rua_id"),
@@ -72,9 +80,9 @@ public class ActionRepository {
                             rs.getString("contacto")
                     ));
                 }
-                return Optional.empty();
             }
         }
+        return list;
     }
 
     public int savePedidoIntervencao(String telhadoId, String casaId, String periodoId, String causa, String tipoAcao, String justificacao) throws SQLException {

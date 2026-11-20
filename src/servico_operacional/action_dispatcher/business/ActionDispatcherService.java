@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import servico_operacional.action_dispatcher.persistence.ActionRepository;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -52,19 +53,48 @@ public class ActionDispatcherService {
                         event.telhadoId(), event.periodoId(), event.justificacao());
             }
             case NOTIFICACAO_LIMPEZA_MEMBRO -> {
-                String destinatario = membroOpt.map(ActionRepository.MembroInfo::nomeMembro).orElse("Membro Responsável");
-                int pedidoId = repository.savePedidoIntervencao(
-                        event.telhadoId(),
-                        casaId,
-                        event.periodoId(),
-                        event.causa(),
-                        "NOTIFICACAO_LIMPEZA_MEMBRO",
-                        event.justificacao()
-                );
+                java.util.List<ActionRepository.MembroInfo> membros = repository.findMembrosByTelhado(event.telhadoId());
 
-                logger.warn("[AÇÃO: SUJIDADE | Pedido #{}] Notificação enviada a '{}' para o telhado {}: " +
-                            "Foi detetada redução de produção por sujidade/poeira. Por favor proceda à limpeza dos painéis. (Período: {})",
-                        pedidoId, destinatario, event.telhadoId(), event.periodoId());
+                if (membros.isEmpty()) {
+                    logger.warn("[AÇÃO: SUJIDADE] Nenhum utilizador registado para o telhado {}. Ação registada para auditoria.", event.telhadoId());
+                    repository.savePedidoIntervencao(
+                            event.telhadoId(),
+                            null,
+                            event.periodoId(),
+                            event.causa(),
+                            "NOTIFICACAO_LIMPEZA_MEMBRO",
+                            event.justificacao()
+                    );
+                    System.out.println("⚠️  [AVISO OPERACIONAL] Foi detetada sujidade no telhado " + event.telhadoId() +
+                                       ", mas não existem utilizadores registados associados a este telhado.");
+                } else {
+                    for (ActionRepository.MembroInfo membro : membros) {
+                        int pedidoId = repository.savePedidoIntervencao(
+                                event.telhadoId(),
+                                membro.casaId(),
+                                event.periodoId(),
+                                event.causa(),
+                                "NOTIFICACAO_LIMPEZA_MEMBRO",
+                                event.justificacao()
+                        );
+
+                        logger.warn("[AÇÃO: SUJIDADE | Pedido #{}] Notificação emitida a '{}' (Casa: {}, Contacto: {}) para o telhado {}: {}",
+                                pedidoId, membro.nomeMembro(), membro.casaId(), membro.contacto(), event.telhadoId(), event.justificacao());
+
+                        System.out.println("┌──────────────────────────────────────────────────────────────────┐");
+                        System.out.println("│              NOTIFICAÇÃO OPERACIONAL DE LIMPEZA                  │");
+                        System.out.println("├──────────────────────────────────────────────────────────────────┤");
+                        System.out.printf( "│  Membro Destinatário: %-42s │%n", membro.nomeMembro());
+                        System.out.printf( "│  Contacto:            %-42s │%n", (membro.contacto() != null ? membro.contacto() : "Não especificado"));
+                        System.out.printf( "│  Habitação (Casa ID): %-42s │%n", membro.casaId());
+                        System.out.printf( "│  Telhado Afetado:     %-42s │%n", event.telhadoId() + " (Rua: " + membro.ruaId() + ")");
+                        System.out.printf( "│  Causa Identificada:  %-42s │%n", "Sujidade nos painéis solares");
+                        System.out.printf( "│  Mensagem: Foi detetada quebra de produção por resíduos/folhas.   │%n");
+                        System.out.printf( "│            Por favor proceda à limpeza dos seus painéis.         │%n");
+                        System.out.printf( "│  Período: %-20s Pedido ID: #%-18d │%n", event.periodoId(), pedidoId);
+                        System.out.println("└──────────────────────────────────────────────────────────────────┘");
+                    }
+                }
             }
             case INTERVENCAO_GESTOR -> {
                 int pedidoId = repository.savePedidoIntervencao(
