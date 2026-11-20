@@ -667,7 +667,7 @@ src/
 │   ├── anomaly_classifier/
 │   ├── decision_register/
 │   └── infrastructure/
-├── simulador_bairro/
+simulador_bairro/
 │   ├── casas/
 │   ├── telhados/
 │   └── gateways/
@@ -778,7 +778,7 @@ src/
 │   │    │   └── DatabaseManager.java # Inicializa a base de dados da Triagem e executa o respetivo schema
 │   │    └── config/
 │   │        └── TriageConfig.java # Centraliza as configurações do Serviço de Triagem, incluindo parâmetros do modelo de IA
-├── simulador_bairro/
+simulador_bairro/
 │   ├── casas/
 │   │   └── HouseSimulator.java             # Gera valores médios de consumo (kW) por período para cada casa
 │   ├── telhados/
