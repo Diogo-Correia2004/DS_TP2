@@ -1,0 +1,33 @@
+{
+  "nome_cenario": "avaria",
+  "descricao": "Cenário de avaria técnica (queda abrupta de produção para valor residual/zero sem justificação externa de sombra ou sujidade).",
+  "causa_esperada": "avaria",
+  "acao_esperada": "pedido_intervencao",
+  "periodos": [
+    {
+      "periodo_id": "p_01",
+      "timestamp": "2026-11-20T10:00:00Z",
+      "duracao_pausa_ms": 1000,
+      "casas": [
+        { "casa_id": "casa_101", "rua_id": "rua_do_sol", "valor_kw": 2.2, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_102", "rua_id": "rua_do_sol", "valor_kw": 1.7, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_103", "rua_id": "rua_do_sol", "valor_kw": 2.4, "duplicar": false, "atrasar": false },
+        { "casa_id": "casa_104", "rua_id": "rua_do_sol", "valor_kw": 2.0, "duplicar": false, "atrasar": false }
+      ],
+      "telhados": [
+        { "telhado_id": "telhado_1", "rua_id": "rua_do_sol", "valor_kw": 4.5, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_2", "rua_id": "rua_do_sol", "valor_kw": 4.6, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_3", "rua_id": "rua_do_sol", "valor_kw": 0.05, "duplicar": false, "atrasar": false },
+        { "telhado_id": "telhado_4", "rua_id": "rua_do_sol", "valor_kw": 4.4, "duplicar": false, "atrasar": false }
+      ],
+      "relatos": [
+        {
+          "telhado_id": "telhado_3",
+          "casa_id": "casa_103",
+          "texto_relato": "O painel solar deixou totalmente de gerar energia, o inversor disparou o disjuntor interno e está com a luz de alarme vermelha a piscar.",
+          "timestamp": "2026-11-20T09:58:00Z"
+        }
+      ]
+    }
+  ]
+}
