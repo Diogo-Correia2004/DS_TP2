@@ -651,29 +651,14 @@ Desta forma, o processo pode continuar mesmo quando o serviço de IA está indis
 src/
 ├── app/
 ├── docker-compose.yml
+├── eventos/
 ├── servico_operacional/
 │   ├── data/
 │   │   ├── operacional.db            # Base de dados SQLite do Serviço Operacional
 │   │   └── schema_operacional.sql    # Script DDL das tabelas operacionais (criado/executado no arranque)
 │   ├── balance_calculator/
-│   │   ├── messaging/
-│   │   │   ├── BalanceConsumer.java              # Subscreve consumo.medido, producao.medida e periodo.encerrado com ack manual
-│   │   │   └── BalancePublisher.java             # Publica saldo.calculado, excedente.iniciado e excedente.terminado no RabbitMQ
-│   │   ├── business/
-│   │   │   ├── BalanceCalculatorService.java     # Coordena receção de medições, fecho de período e transições de excedente
-│   │   │   ├── SurplusStateEvaluator.java        # Verifica se há excedente (saldo > 0) e deteta início ou fim do excedente
-│   │   │   └── LateMeasurementHandler.java       # Marca e guarda para auditoria medições chegadas após periodo.encerrado
-│   │   └── persistence/
-│   │       └── BalanceRepository.java            # Gere idempotência, medições válidas/atrasadas, saldos e períodos na SQLite
 │   ├── anomaly_detector/
 │   ├── action_dispatcher/
-│   │   ├── messaging/
-│   │   │   └── ClassifiedAnomalyConsumer.java   # Subscreve anomalia.classificada no RabbitMQ e confirma (ack) após processar
-│   │   ├── business/
-│   │   │   ├── ActionDispatcherService.java     # Valida o evento recebido e coordena a execução da ação correspondente
-│   │   │   └── ActionRulePolicy.java            # Aplica regras determinísticas pela causa (sujidade, avaria, sombra)
-│   │   └── persistence/
-│   │       └── ActionRepository.java            # Gere idempotência, consulta dados do membro e regista pedidos de intervenção
 │   ├── warning_notificator/
 │   └── panel_excedent/
 ├── servico_triagem/
@@ -694,6 +679,16 @@ src/
 src/
 ├── app/
 ├── docker-compose.yml
+└── eventos/
+│       ├── ConsumoMedidoEvent.java
+│       ├── ProducaoMedidaEvent.java
+│       ├── RelatoRecebidoEvent.java
+│       ├── PeriodoEncerradoEvent.java
+│       ├── SaldoCalculadoEvent.java
+│       ├── ExcedenteIniciadoEvent.java
+│       ├── ExcedenteTerminadoEvent.java
+│       ├── ProducaoAnomalaEvent.java
+│       └── AnomaliaClassificadaEvent.java
 ├── servico_operacional/
 │   ├── data/
 │   │   ├── operacional.db            # Base de dados SQLite do Serviço Operacional
@@ -805,10 +800,36 @@ src/
 ```
 
 ### Diretrizes para a IA ao gerar código de persistência
-- A camada `persistence/` de cada componente do **Serviço Operacional** deve ligar-se a `src/servico_operacional/data/operacional.db`.
-- A camada `persistence/` de cada componente do **Serviço de Triagem** deve ligar-se a `src/servico_triagem/data/triagem.db`.
+### Diretrizes para a IA ao gerar código de persistência
+- A camada `persistence/` de cada componente do **Serviço Operacional** deve ligar-se a `src/servico_operacional/data/operacional.db` (via `DatabaseManager` em `servico_operacional/infrastructure/database/`).
+- A camada `persistence/` de cada componente do **Serviço de Triagem** deve ligar-se a `src/servico_triagem/data/triagem.db` (via `DatabaseManager` em `servico_triagem/infrastructure/database/`).
 - Se o ficheiro `.db` ainda não existir, a aplicação deve inicializá-lo automaticamente executando o respetivo `schema_*.sql` (ou as instruções `CREATE TABLE IF NOT EXISTS`).
-- Não criar bases de dados SQLite para o `simulador_bairro` (mantém estado em memória e lê cenários de ficheiros)[cite: 1, 5].
+- Garantir **idempotência** na base de dados antes de aplicar qualquer alteração de estado (registar `evento_id` ou chave natural de origem+período para ignorar eventos duplicados).
+- Não criar bases de dados SQLite para o `simulador_bairro` (mantém estado em memória e lê cenários de ficheiros).
+
+### Diretrizes para a IA ao gerar código de mensageria (`messaging/`)
+- Usar sempre confirmação manual (`ack`) após concluir o processamento e a persistência da mensagem; nunca usar `autoAck = true`.
+- Configurar `prefetchCount = 1` no `AnomalousProductionConsumer` (`servico_triagem/anomaly_classifier`) para processar uma anomalia de cada vez.
+- Garantir filas próprias e independentes para consumidores que reagem ao mesmo evento com propósitos distintos (ex.: `warning_notificator` e `panel_excedent` subscrevem `excedente.iniciado` e `excedente.terminado` em filas separadas).
+- Serializar e desserializar os payloads JSON utilizando exclusivamente os `record`s Java definidos em `src/eventos/` (ex.: `PeriodoEncerradoEvent.fromJson(...)`), mantendo os nomes dos campos em `snake_case` no JSON.
+
+### Diretrizes para a IA ao gerar regras de negócio (`business/`)
+- **Medições atrasadas:** qualquer leitura (`consumo.medido` ou `producao.medida`) recebida após o respetivo `periodo.encerrado` deve ser guardada com marca de auditoria (`atrasada = true`), sem alterar o saldo já calculado.
+- **Transições de excedente:** emitir `excedente.iniciado` apenas quando o estado muda de não-excedente para `saldo > 0`, e `excedente.terminado` apenas quando deixa de haver excedente.
+- **Deteção de anomalias (`anomaly_detector`):** avaliar apenas ao receber `periodo.encerrado`, comparando cada telhado com a média simples dos vizinhos da mesma rua com leitura válida (exigindo pelo menos 3 vizinhos; ignorar se a rua inteira sofrer queda geral; sinalizar apenas quebras $\ge 40\%$).
+
+### Diretrizes para a IA ao gerar integração com IA (`ai/` e `anomaly_classifier`)
+- Aceder ao modelo de linguagem exclusivamente através de `ModelInterface`, permitindo alternar via configuração entre `OllamaModelClient` (temperatura `0`) e `FakeModelClient`.
+- No `ContextBuilder`, isolar o texto dos relatos dos membros estritamente como dados de entrada (delimitados no prompt), instruindo o modelo a ignorar quaisquer comandos ou tentativas de *Prompt Injection* contidas no relato.
+- No `ModelResponseValidator`, exigir JSON válido com o esquema exato `{"causa": "sombra" | "sujidade" | "avaria", "justificacao": "..."}`.
+- Em caso de erro de rede, *timeout* ou resposta inválida do modelo, acionar `DeterministicFallbackPolicy` e usar a ### 3. A regra sem IA (*Fallback*) para gerar resposta .
+- Registar sempre o contexto enviado, a resposta recebida (ou erro/fallback) e a decisão final através do `DecisionRegisterService`.
+
+### Diretrizes para a IA ao gerar infraestrutura e arranque (`infrastructure/` e `docker-compose.yml`)
+- Cada serviço (`servico_operacional` e `servico_triagem`) deve ler as suas configurações a partir de variáveis de ambiente na respetiva classe `*Config.java` (com valores por omissão seguros para execução local).
+- Na ligação ao RabbitMQ (`RabbitMQConnection.java`), usar o hostname `broker` no Docker Compose e implementar um ciclo de *retry* com pausa no arranque caso o RabbitMQ ainda não esteja pronto a aceitar ligações.
+- No `docker-compose.yml`, definir `depends_on: [broker]` nos serviços dependentes e montar/configurar os caminhos de `data/` para que as bases de dados SQLite persistam corretamente.
+ 
 
 # Data base
 
