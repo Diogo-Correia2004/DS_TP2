@@ -4,3 +4,29 @@ services:
     ports:
       - "5672:5672"
       - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  servico-operacional:
+    build: .
+    command: java -cp "target/classes:lib/*" app.OperacionalApp
+    environment:
+      - RABBITMQ_HOST=broker
+      - RABBITMQ_PORT=5672
+    depends_on:
+      broker:
+        condition: service_healthy
+
+  servico-triagem:
+    build: .
+    command: java -cp "target/classes:lib/*" app.TriagemApp
+    environment:
+      - RABBITMQ_HOST=broker
+      - RABBITMQ_PORT=5672
+      - USE_FAKE_MODEL=true
+    depends_on:
+      broker:
+        condition: service_healthy
