@@ -709,6 +709,15 @@ src/
 │   │   └── persistence/
 │   │       └── BalanceRepository.java            # Gere idempotência, medições válidas/atrasadas, saldos e períodos na SQLite
 │   ├── anomaly_detector/
+│   │   ├── messaging/
+│   │   │   └── ProductionMeasurementConsumer.java # Recebe producao.medida e periodo.encerrado para desencadear a deteção de anomalias
+│   │   ├── business/
+│   │   │   └── AnomalyDetectionService.java # Compara a produção de cada telhado com a média dos vizinhos da mesma rua e identifica anomalias
+│   │   ├── domain/
+│   │   │   ├── AnomalyThresholdPolicy.java # Define os critérios de deteção, incluindo o mínimo de 3 vizinhos e o limiar de 60%
+│   │   │   └── AnomalyEvaluationResult.java # Representa o resultado da avaliação, indicando se foi detetada uma anomalia e os valores usados
+│   │   └── persistence/
+│   │   │   └── AnomalyRepository.java # Acede às medições e aos dados necessários para avaliar a produção dos telhados e dos vizinhos
 │   ├── action_dispatcher/
 │   │   ├── messaging/
 │   │   │   └── ClassifiedAnomalyConsumer.java   # Subscreve anomalia.classificada no RabbitMQ e confirma (ack) após processar
@@ -718,6 +727,10 @@ src/
 │   │   └── persistence/
 │   │       └── ActionRepository.java            # Gere idempotência, consulta dados do membro e regista pedidos de intervenção
 │   ├── warning_notificator/
+│   │   ├── messaging/
+│   │   │   └── SurplusWarningConsumer.java # Subscreve excedente.iniciado e excedente.terminado numa fila própria para tratar os avisos
+│   │   └── business/
+│   │       └── WarningNotificationService.java # Determina e executa os avisos a enviar aos membros quando o estado de excedente muda
 │   └── panel_excedent/
 │       ├── messaging/
 │       │   └── SurplusPanelConsumer.java       # Subscreve excedente.iniciado e excedente.terminado na sua fila própria
@@ -725,9 +738,23 @@ src/
 │       │   └── SurplusPanelService.java        # Atualiza o estado do painel e apresenta a informação na consola
 │       └── persistence/
 │           └── SurplusPanelRepository.java     # Garante idempotência e persiste o estado atual do painel na SQLite
+│   ├── infrastructure/
+│       ├── messaging/
+│       │   ├── RabbitMQConnection.java # Cria e gere a ligação ao broker RabbitMQ utilizada pelo Serviço Operacional
+│       │   └── RabbitMQConfiguration.java # Configura exchanges, filas, bindings e opções de entrega das mensagens
+│       ├── database/
+│       │   └── DatabaseManager.java # Inicializa a ligação à SQLite e executa o schema da base de dados
+│       └── config/
+│           └── OperationalConfig.java # Centraliza as configurações do Serviço Operacional, como parâmetros de ligação e ambiente
 ├── servico_triagem/
 │   ├── data/
 │   ├── read_model/
+│   │   ├── messaging/
+│   │   │   └── ReadModelConsumer.java # Subscreve producao.medida e relato.recebido para alimentar a vista de leitura
+│   │   ├── business/
+│   │   │   └── ReadModelService.java # Coordena a atualização da vista de leitura com os dados recebidos dos eventos
+│   │   └── persistence/
+│   │        └── ReadModelRepository.java # Guarda e consulta medições e relatos na base de dados local do Serviço de Triagem
 │   ├── anomaly_classifier/
 │   │   ├── messaging/
 │   │   │   ├── AnomalousProductionConsumer.java    # Subscreve producao.anomala no RabbitMQ com controlo sequencial (1 de cada vez)
@@ -741,7 +768,20 @@ src/
 │   │       ├── ModelInterface.java                 # Interface que abstrai o modelo de linguagem (permite trocar LLM real por mock)
 │   │       ├── OllamaModelClient.java              # Implementação concreta que chama o Ollama (ex.: temperatura 0)
 │   │       └── FakeModelClient.java                # Modelo falso local para testes automatizados e evals sem gastar API/rate limits
-│   └── decision_register/
+│   ├── decision_register/
+│   │   ├── business/
+│   │   │   └── DecisionRegisterService.java # Coordena o registo das decisões de classificação e respetiva informação de auditoria
+│   │   └── persistence/
+│   │       └── DecisionRegisterRepository.java # Persiste e permite consultar o histórico de decisões e resultados da triagem
+│   │
+│   └── infrastructure/
+│   │    ├── messaging/
+│   │    │   ├── RabbitMQConnection.java # Cria e gere a ligação ao broker RabbitMQ utilizada pelo Serviço de Triagem
+│   │    │   └── RabbitMQConfiguration.java # Configura as filas, exchanges, bindings e opções de entrega das mensagens
+│   │    ├── database/
+│   │    │   └── DatabaseManager.java # Inicializa a base de dados da Triagem e executa o respetivo schema
+│   │    └── config/
+│   │        └── TriageConfig.java # Centraliza as configurações do Serviço de Triagem, incluindo parâmetros do modelo de IA
 ├── simulador_bairro/
 │   ├── casas/
 │   │   └── HouseSimulator.java             # Gera valores médios de consumo (kW) por período para cada casa
@@ -761,7 +801,7 @@ src/
 │   │   ├── avaria.json                 # Cenário de avaria (ex.: queda acentuada sem explicação de sombra/sujidade)
 │   │   └── prompt_injection.json       # Cenário com tentativa de injeção no relato do membro
 │   └── EvalRunner.java                 # Corre os cenários com o modelo falso (e, uma vez, com o modelo real a temp. 0)
-└── tests/
+└── tests/ # Testes automatizados do projeto, organizados por serviço e componente
 ```
 
 ### Diretrizes para a IA ao gerar código de persistência
