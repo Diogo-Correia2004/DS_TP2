@@ -30,6 +30,7 @@ public class ReadModelConsumer implements AutoCloseable {
     private static final Logger logger = LoggerFactory.getLogger(ReadModelConsumer.class);
 
     private final RabbitMQConnection rabbitMQConnection;
+    @SuppressWarnings("unused")
     private final TriageConfig config;
     private final ReadModelService readModelService;
 

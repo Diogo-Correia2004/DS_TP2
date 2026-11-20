@@ -134,6 +134,13 @@ public class DecisionRegisterService {
     }
 
     /**
+     * Alias para listarDecisoesPorTelhado para conveniência de consulta e testes.
+     */
+    public List<DecisionRecord> obterHistoricoDecisoes(String telhadoId) {
+        return listarDecisoesPorTelhado(telhadoId);
+    }
+
+    /**
      * Consulta a última decisão de um telhado.
      */
     public Optional<DecisionRecord> obterUltimaDecisao(String telhadoId) {

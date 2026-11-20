@@ -26,7 +26,7 @@ public record TriageConfig(
         String db = System.getenv().getOrDefault("TRIAGEM_DB_PATH", "src/servico_triagem/data/triagem.db");
 
         String ollamaUrl = System.getenv().getOrDefault("OLLAMA_URL", "http://localhost:11434");
-        String ollamaModel = System.getenv().getOrDefault("OLLAMA_MODEL", "llama3.2");
+        String ollamaModel = System.getenv().getOrDefault("OLLAMA_MODEL", "llama3.2:3b");
         int ollamaTimeout = Integer.parseInt(System.getenv().getOrDefault("OLLAMA_TIMEOUT_MS", "5000"));
 
         return new TriageConfig(host, port, user, pass, exchange, db, ollamaUrl, ollamaModel, ollamaTimeout);

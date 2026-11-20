@@ -28,6 +28,7 @@ public class SurplusWarningConsumer implements AutoCloseable {
     private static final Logger logger = LoggerFactory.getLogger(SurplusWarningConsumer.class);
 
     private final RabbitMQConnection rabbitMQConnection;
+    @SuppressWarnings("unused")
     private final OperationalConfig config;
     private final WarningNotificationService notificationService;
 
