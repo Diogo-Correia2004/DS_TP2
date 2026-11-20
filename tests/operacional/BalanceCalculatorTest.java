@@ -128,7 +128,7 @@ public class BalanceCalculatorTest {
         service.processPeriodoEncerrado(new PeriodoEncerradoEvent("p_03", "2026-11-20T10:45:00Z"), "evt_enc_3");
 
         assertEquals(1, testPublisher.excedentesIniciados.size());
-        assertEquals(1, testPublisher.excedentesTerminados.size()); // Manteve-se em 1
+        assertEquals(1, testPublisher.excedentesTerminados.size());
     }
 
     @Test
@@ -146,5 +146,48 @@ public class BalanceCalculatorTest {
         // 3. Verificar que a medição foi guardada como atrasada
         double producaoValida = repository.getProducaoValidaTotal("p_01");
         assertEquals(5.0, producaoValida, 0.001, "Produção válida não deve incluir medição atrasada de 20 kW");
+    }
+
+    /**
+     * Método main para execução direta e imediata sem depender do runner JUnit do IDE.
+     */
+    public static void main(String[] args) {
+        System.out.println("==================================================");
+        System.out.println(" A EXECUTAR TESTES DO BALANCE CALCULATOR ");
+        System.out.println("==================================================");
+
+        BalanceCalculatorTest runner = new BalanceCalculatorTest();
+        int passados = 0;
+        int total = 3;
+
+        try {
+            // Teste 1
+            runner.setUp();
+            runner.testCalculoSaldoComIdempotenciaEDesduplicacao();
+            runner.tearDown();
+            System.out.println("  [OK] testCalculoSaldoComIdempotenciaEDesduplicacao passou com sucesso!");
+            passados++;
+
+            // Teste 2
+            runner.setUp();
+            runner.testTransicoesDeExcedente();
+            runner.tearDown();
+            System.out.println("  [OK] testTransicoesDeExcedente passou com sucesso!");
+            passados++;
+
+            // Teste 3
+            runner.setUp();
+            runner.testMedicaoAtrasadaNaoAlteraSaldoDePeriodoFechado();
+            runner.tearDown();
+            System.out.println("  [OK] testMedicaoAtrasadaNaoAlteraSaldoDePeriodoFechado passou com sucesso!");
+            passados++;
+
+            System.out.println("==================================================");
+            System.out.println(" RESULTADO: " + passados + "/" + total + " TESTES PASSARAM COM SUCESSO!");
+            System.out.println("==================================================");
+        } catch (Throwable t) {
+            System.err.println("  [FALHA] Erro durante a execução dos testes:");
+            t.printStackTrace();
+        }
     }
 }
