@@ -13,7 +13,7 @@ import java.io.IOException;
  */
 public class RabbitMQConfiguration {
 
-    private static final Logger logger = LoggerFactory.getLogger(RabbitMQConfiguration.java);
+    private static final Logger logger = LoggerFactory.getLogger(RabbitMQConfiguration.class);
 
     // Filas dedicadas do Serviço de Triagem
     public static final String QUEUE_READ_MODEL = "fila.triagem.read_model";

@@ -16,7 +16,7 @@ import java.util.concurrent.TimeoutException;
  */
 public class RabbitMQConnection implements AutoCloseable {
 
-    private static final Logger logger = LoggerFactory.getLogger(RabbitMQConnection.java);
+    private static final Logger logger = LoggerFactory.getLogger(RabbitMQConnection.class);
     private static final int MAX_RETRIES = 12;
     private static final long RETRY_INTERVAL_MS = 2500;
 

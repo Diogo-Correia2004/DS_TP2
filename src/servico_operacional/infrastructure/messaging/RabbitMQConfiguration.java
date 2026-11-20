@@ -13,7 +13,7 @@ import java.io.IOException;
  */
 public class RabbitMQConfiguration {
 
-    private static final Logger logger = LoggerFactory.getLogger(RabbitMQConfiguration.java);
+    private static final Logger logger = LoggerFactory.getLogger(RabbitMQConfiguration.class);
 
     // Filas dedicadas do Serviço Operacional
     public static final String QUEUE_BALANCE_CALCULATOR = "fila.operacional.balance_calculator";
