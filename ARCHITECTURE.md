@@ -645,7 +645,7 @@ Caso a IA não responda dentro do tempo esperado ou devolva uma resposta inváli
 Desta forma, o processo pode continuar mesmo quando o serviço de IA está indisponível, sem bloquear o tratamento das anomalias. A classificação resultante é posteriormente publicada através do evento anomalia.classificada, seguindo o fluxo normal de tratamento.
 
 # Pastas 
-## Estrutura do Repositório
+## Estrutura high level do Repositório
 
 ```text
 src/
@@ -653,26 +653,122 @@ src/
 ├── docker-compose.yml
 ├── servico_operacional/
 │   ├── data/
+│   │   ├── operacional.db            # Base de dados SQLite do Serviço Operacional
+│   │   └── schema_operacional.sql    # Script DDL das tabelas operacionais (criado/executado no arranque)
 │   ├── balance_calculator/
+│   │   ├── messaging/
+│   │   │   ├── BalanceConsumer.java              # Subscreve consumo.medido, producao.medida e periodo.encerrado com ack manual
+│   │   │   └── BalancePublisher.java             # Publica saldo.calculado, excedente.iniciado e excedente.terminado no RabbitMQ
+│   │   ├── business/
+│   │   │   ├── BalanceCalculatorService.java     # Coordena receção de medições, fecho de período e transições de excedente
+│   │   │   ├── SurplusStateEvaluator.java        # Verifica se há excedente (saldo > 0) e deteta início ou fim do excedente
+│   │   │   └── LateMeasurementHandler.java       # Marca e guarda para auditoria medições chegadas após periodo.encerrado
+│   │   └── persistence/
+│   │       └── BalanceRepository.java            # Gere idempotência, medições válidas/atrasadas, saldos e períodos na SQLite
 │   ├── anomaly_detector/
 │   ├── action_dispatcher/
+│   │   ├── messaging/
+│   │   │   └── ClassifiedAnomalyConsumer.java   # Subscreve anomalia.classificada no RabbitMQ e confirma (ack) após processar
+│   │   ├── business/
+│   │   │   ├── ActionDispatcherService.java     # Valida o evento recebido e coordena a execução da ação correspondente
+│   │   │   └── ActionRulePolicy.java            # Aplica regras determinísticas pela causa (sujidade, avaria, sombra)
+│   │   └── persistence/
+│   │       └── ActionRepository.java            # Gere idempotência, consulta dados do membro e regista pedidos de intervenção
 │   ├── warning_notificator/
 │   └── panel_excedent/
-│
 ├── servico_triagem/
 │   ├── data/
 │   ├── read_model/
 │   ├── anomaly_classifier/
 │   └── decision_register/
-│
-simulador_bairro/
-    ├── casas/
-    ├── telhados/
-    └── gateways/
-
-evals/
-tests/
+├── simulador_bairro/
+│   ├── casas/
+│   ├── telhados/
+│   └── gateways/
+├── evals/
+└── tests/
 ```
+
+## Estrutura low level do Repositório
+```text
+src/
+├── app/
+├── docker-compose.yml
+├── servico_operacional/
+│   ├── data/
+│   │   ├── operacional.db            # Base de dados SQLite do Serviço Operacional
+│   │   └── schema_operacional.sql    # Script DDL das tabelas operacionais (criado/executado no arranque)
+│   ├── balance_calculator/
+│   │   ├── messaging/
+│   │   │   ├── BalanceConsumer.java              # Subscreve consumo.medido, producao.medida e periodo.encerrado com ack manual
+│   │   │   └── BalancePublisher.java             # Publica saldo.calculado, excedente.iniciado e excedente.terminado no RabbitMQ
+│   │   ├── business/
+│   │   │   ├── BalanceCalculatorService.java     # Coordena receção de medições, fecho de período e transições de excedente
+│   │   │   ├── SurplusStateEvaluator.java        # Verifica se há excedente (saldo > 0) e deteta início ou fim do excedente
+│   │   │   └── LateMeasurementHandler.java       # Marca e guarda para auditoria medições chegadas após periodo.encerrado
+│   │   └── persistence/
+│   │       └── BalanceRepository.java            # Gere idempotência, medições válidas/atrasadas, saldos e períodos na SQLite
+│   ├── anomaly_detector/
+│   ├── action_dispatcher/
+│   │   ├── messaging/
+│   │   │   └── ClassifiedAnomalyConsumer.java   # Subscreve anomalia.classificada no RabbitMQ e confirma (ack) após processar
+│   │   ├── business/
+│   │   │   ├── ActionDispatcherService.java     # Valida o evento recebido e coordena a execução da ação correspondente
+│   │   │   └── ActionRulePolicy.java            # Aplica regras determinísticas pela causa (sujidade, avaria, sombra)
+│   │   └── persistence/
+│   │       └── ActionRepository.java            # Gere idempotência, consulta dados do membro e regista pedidos de intervenção
+│   ├── warning_notificator/
+│   └── panel_excedent/
+│       ├── messaging/
+│       │   └── SurplusPanelConsumer.java       # Subscreve excedente.iniciado e excedente.terminado na sua fila própria
+│       ├── business/
+│       │   └── SurplusPanelService.java        # Atualiza o estado do painel e apresenta a informação na consola
+│       └── persistence/
+│           └── SurplusPanelRepository.java     # Garante idempotência e persiste o estado atual do painel na SQLite
+├── servico_triagem/
+│   ├── data/
+│   ├── read_model/
+│   ├── anomaly_classifier/
+│   │   ├── messaging/
+│   │   │   ├── AnomalousProductionConsumer.java    # Subscreve producao.anomala no RabbitMQ com controlo sequencial (1 de cada vez)
+│   │   │   └── ClassifiedAnomalyPublisher.java     # Publica anomalia.classificada no RabbitMQ com a causa e justificação
+│   │   ├── business/
+│   │   │   ├── AnomalyClassifierService.java       # Coordena a consulta à vista de leitura, classificação, registo e publicação
+│   │   │   ├── ContextBuilder.java                 # Monta o pacote de contexto (4 períodos, vizinhos e relato isolado como dado)
+│   │   │   ├── ModelResponseValidator.java         # Valida o JSON e garante causa válida (sombra, sujidade, avaria) e justificação
+│   │   │   └── DeterministicFallbackPolicy.java      # Aplica regras por palavras-chave ou assume 'avaria' por omissão em falha/timeout
+│   │   └── ai/
+│   │       ├── ModelInterface.java                 # Interface que abstrai o modelo de linguagem (permite trocar LLM real por mock)
+│   │       ├── OllamaModelClient.java              # Implementação concreta que chama o Ollama (ex.: temperatura 0)
+│   │       └── FakeModelClient.java                # Modelo falso local para testes automatizados e evals sem gastar API/rate limits
+│   └── decision_register/
+├── simulador_bairro/
+│   ├── casas/
+│   │   └── HouseSimulator.java             # Gera valores médios de consumo (kW) por período para cada casa
+│   ├── telhados/
+│   │   └── RoofSimulator.java              # Gera produção (kW) por telhado/rua e simula quedas (sombra, sujidade, avaria)
+│   ├── gateways/
+│   │   ├── GatewaySimulator.java           # Simula rede instável: reenvia duplicados e retém medições para atrasos
+│   │   └── DelayedMessageBuffer.java       # Guarda em memória leituras atrasadas a enviar após periodo.encerrado
+│   ├── cenarios/
+│   │   └── cenario_base.json               # Cenário de teste com ruas, casas, telhados, relatos, duplicados e atrasos
+│   ├── SimulatorRunner.java                # Orquestra os períodos em sequência sem esperas e publica periodo.encerrado
+│   └── SimulatorPublisher.java             # Publica consumo.medido, producao.medida, relato.recebido e periodo.encerrado
+├── evals/
+│   ├── cenarios/
+│   │   ├── sombra.json                 # Cenário de sombra temporária (ex.: andaime/obra e relato correspondente)
+│   │   ├── sujidade.json               # Cenário de sujidade (ex.: folhas/pó e descida gradual)
+│   │   ├── avaria.json                 # Cenário de avaria (ex.: queda acentuada sem explicação de sombra/sujidade)
+│   │   └── prompt_injection.json       # Cenário com tentativa de injeção no relato do membro
+│   └── EvalRunner.java                 # Corre os cenários com o modelo falso (e, uma vez, com o modelo real a temp. 0)
+└── tests/
+```
+
+### Diretrizes para a IA ao gerar código de persistência
+- A camada `persistence/` de cada componente do **Serviço Operacional** deve ligar-se a `src/servico_operacional/data/operacional.db`.
+- A camada `persistence/` de cada componente do **Serviço de Triagem** deve ligar-se a `src/servico_triagem/data/triagem.db`.
+- Se o ficheiro `.db` ainda não existir, a aplicação deve inicializá-lo automaticamente executando o respetivo `schema_*.sql` (ou as instruções `CREATE TABLE IF NOT EXISTS`).
+- Não criar bases de dados SQLite para o `simulador_bairro` (mantém estado em memória e lê cenários de ficheiros)[cite: 1, 5].
 
 # Data base
 
