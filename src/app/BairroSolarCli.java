@@ -587,6 +587,7 @@ public class BairroSolarCli {
             System.out.println("  3 — Ver Relatos Submetidos pelos Moradores (Vista CQRS - US3)");
             System.out.println("  4 — Ver Histórico de Avarias e Notificações Técnicas (US7)");
             System.out.println("  5 — Ver Estado do Painel e Saldos Comunitários");
+            System.out.println("  6 — Simular Avanço Temporal de 15 Minutos (Passagem de Período)");
             System.out.println("  0 — Voltar ao Menu de Perfis");
             System.out.print("Escolha uma opção: ");
 
@@ -597,6 +598,7 @@ public class BairroSolarCli {
                 case "3" -> listarRelatosMembros();
                 case "4" -> listarHistoricoAvarias();
                 case "5" -> verEstadoSaldosComunitarios();
+                case "6" -> simularAvanco15Minutos();
                 case "0" -> noGestor = false;
                 default -> System.out.println("⚠️  Opção inválida. Por favor escolha uma das opções apresentadas.");
             }
@@ -898,5 +900,165 @@ public class BairroSolarCli {
             ps.setString(5, contacto);
             ps.executeUpdate();
         }
+    }
+
+    // =========================================================================
+    // 5. SIMULAÇÃO DE AVANÇO TEMPORAL DE 15 MINUTOS (GESTÃO/AUDITORIA)
+    // =========================================================================
+
+    private void simularAvanco15Minutos() {
+        String proximoPeriodoId = determinarProximoPeriodoId();
+        String timestamp = Instant.now().toString();
+
+        System.out.println("\n====================================================================");
+        System.out.printf( "    SIMULAÇÃO DE AVANÇO TEMPORAL — NOVO PERÍODO: %s%n", proximoPeriodoId);
+        System.out.println("====================================================================");
+        System.out.println("Escolha o cenário de produção para estes 15 minutos:");
+        System.out.println("  1 — Produção Normal em Toda a Comunidade (~4.5 kW por telhado)");
+        System.out.println("  2 — Produção com Quebra Anómala no Telhado 1 (1.2 kW vs ~4.5 kW vizinhos)");
+        System.out.println("  3 — Produção com Quebra Anómala no Telhado 3 (1.2 kW vs ~4.5 kW vizinhos)");
+        System.out.println("  0 — Cancelar");
+        System.out.print("Escolha uma opção: ");
+
+        String opcao = scanner.nextLine().trim();
+        if ("0".equals(opcao) || opcao.isBlank()) {
+            System.out.println("Simulação cancelada.");
+            return;
+        }
+
+        double prodTelhado1 = 4.50;
+        double prodTelhado2 = 4.60;
+        double prodTelhado3 = 4.40;
+        double prodTelhado4 = 4.50;
+        String descricaoCenario;
+
+        switch (opcao) {
+            case "1" -> descricaoCenario = "Operação Normal em todos os telhados";
+            case "2" -> {
+                prodTelhado1 = 1.20; // Quebra acentuada no telhado_1
+                descricaoCenario = "Quebra severa de produção no Telhado 1 (1.20 kW vs 4.50 kW)";
+            }
+            case "3" -> {
+                prodTelhado3 = 1.20; // Quebra acentuada no telhado_3
+                descricaoCenario = "Quebra severa de produção no Telhado 3 (1.20 kW vs 4.50 kW)";
+            }
+            default -> {
+                System.out.println("⚠️  Opção inválida.");
+                return;
+            }
+        }
+
+        System.out.printf("%n>>> A AVANÇAR 15 MINUTOS NO TEMPO [%s] <<<%n", proximoPeriodoId);
+        System.out.println("  Cenário: " + descricaoCenario);
+
+        try (simulador_bairro.SimulatorPublisher publisher = new simulador_bairro.SimulatorPublisher()) {
+            publisher.connect();
+
+            // 1. Enviar Consumos das Habitações
+            System.out.println("  [CONSUMOS] A emitir telemetria de consumo das habitações...");
+            publisher.publishConsumo(new eventos.ConsumoMedidoEvent("casa_101", proximoPeriodoId, 2.10), "c_101_" + proximoPeriodoId);
+            publisher.publishConsumo(new eventos.ConsumoMedidoEvent("casa_102", proximoPeriodoId, 1.90), "c_102_" + proximoPeriodoId);
+            publisher.publishConsumo(new eventos.ConsumoMedidoEvent("casa_103", proximoPeriodoId, 2.50), "c_103_" + proximoPeriodoId);
+            publisher.publishConsumo(new eventos.ConsumoMedidoEvent("casa_104", proximoPeriodoId, 2.00), "c_104_" + proximoPeriodoId);
+
+            // 2. Enviar Produções dos Telhados Solares
+            System.out.println("  [PRODUÇÕES] A emitir telemetria de produção solar dos telhados...");
+            publisher.publishProducao(new eventos.ProducaoMedidaEvent("telhado_1", "rua_do_sol", proximoPeriodoId, prodTelhado1), "p_t1_" + proximoPeriodoId);
+            publisher.publishProducao(new eventos.ProducaoMedidaEvent("telhado_2", "rua_do_sol", proximoPeriodoId, prodTelhado2), "p_t2_" + proximoPeriodoId);
+            publisher.publishProducao(new eventos.ProducaoMedidaEvent("telhado_3", "rua_do_sol", proximoPeriodoId, prodTelhado3), "p_t3_" + proximoPeriodoId);
+            publisher.publishProducao(new eventos.ProducaoMedidaEvent("telhado_4", "rua_do_sol", proximoPeriodoId, prodTelhado4), "p_t4_" + proximoPeriodoId);
+
+            System.out.printf("    • telhado_1: %.2f kW | telhado_2: %.2f kW | telhado_3: %.2f kW | telhado_4: %.2f kW%n",
+                    prodTelhado1, prodTelhado2, prodTelhado3, prodTelhado4);
+
+            // 3. Publicar Encerramento do Período de 15 Minutos
+            System.out.printf("  [FECHO] A publicar evento 'periodo.encerrado' para %s...%n", proximoPeriodoId);
+            publisher.publishPeriodoEncerrado(new eventos.PeriodoEncerradoEvent(proximoPeriodoId, timestamp), "fecho_" + proximoPeriodoId);
+
+            System.out.println("\n⏳ Período de 15 minutos concluído. A aguardar processamento assíncrono dos serviços EDA...");
+            Thread.sleep(1800); // Aguardar o processamento dos consumidores RabbitMQ
+
+            // 4. Apresentar Resultado Imediato da Reação do Sistema
+            System.out.println("\n====================================================================");
+            System.out.printf( "    RESULTADOS DO PERÍODO %s (APÓS 15 MINUTOS)%n", proximoPeriodoId);
+            System.out.println("====================================================================");
+
+            // 4.1 Balanço e Excedente
+            String sqlSaldo = "SELECT producao_total_kw, consumo_total_kw, saldo_kw, tem_excedente FROM saldos_periodo WHERE periodo_id = ?";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sqlSaldo)) {
+                ps.setString(1, proximoPeriodoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        double prod = rs.getDouble("producao_total_kw");
+                        double cons = rs.getDouble("consumo_total_kw");
+                        double saldo = rs.getDouble("saldo_kw");
+                        boolean exc = rs.getInt("tem_excedente") == 1;
+
+                        System.out.printf("  • Balanço Energético: Prod: %.2f kW | Cons: %.2f kW | Saldo: %+.2f kW%n", prod, cons, saldo);
+                        System.out.printf("  • Estado Comunitário: %s%n", exc ? "🟢 EXCEDENTE DISPONÍVEL" : "🔴 SEM EXCEDENTE");
+                    }
+                }
+            }
+
+            // 4.2 Diagnóstico de Triagem / IA (se tiver havido anomalia)
+            String triageDbPath = TriageConfig.loadFromEnv().dbPath();
+            String sqlIA = "SELECT telhado_id, origem_decisao, causa_final, justificacao_final FROM auditoria_triagem WHERE periodo_id = ?";
+            try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath);
+                 PreparedStatement ps = conn.prepareStatement(sqlIA)) {
+                ps.setString(1, proximoPeriodoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        System.out.println("\n  ⚡ [TRIAGEM & IA ATIVADA]");
+                        System.out.printf("     Telhado com Anomalia: %s%n", rs.getString("telhado_id"));
+                        System.out.printf("     Origem da Decisão:    %s%n", rs.getString("origem_decisao"));
+                        System.out.printf("     Causa Identificada:   %s%n", rs.getString("causa_final").toUpperCase());
+                        System.out.printf("     Justificação:         \"%s\"%n", rs.getString("justificacao_final"));
+                    } else {
+                        System.out.println("  ✓ Nenhuma anomalia detetada na comunidade (produção dentro dos parâmetros normais).");
+                    }
+                }
+            }
+
+            // 4.3 Ações Operacionais / Ordens Emitidas
+            String sqlAcao = "SELECT telhado_id, causa, tipo_acao, justificacao FROM pedidos_intervencao WHERE periodo_id = ?";
+            try (Connection conn = databaseManager.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sqlAcao)) {
+                ps.setString(1, proximoPeriodoId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        System.out.println("\n  🔔 [AÇÃO OPERACIONAL DISPARADA]");
+                        System.out.printf("     Ação Executada:   %s%n", rs.getString("tipo_acao"));
+                        System.out.printf("     Alvo da Ação:     Telhado %s (Causa: %s)%n", rs.getString("telhado_id"), rs.getString("causa").toUpperCase());
+                        System.out.printf("     Instruções:       %s%n", rs.getString("justificacao"));
+                    }
+                }
+            }
+
+            System.out.println("====================================================================");
+
+        } catch (Exception e) {
+            System.err.println("❌ Erro ao simular avanço temporal: " + e.getMessage());
+        }
+    }
+
+    private String determinarProximoPeriodoId() {
+        String sql = "SELECT periodo_id FROM saldos_periodo ORDER BY rowid DESC LIMIT 1";
+        try (Connection conn = databaseManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            if (rs.next()) {
+                String ultimo = rs.getString("periodo_id");
+                if (ultimo != null && ultimo.startsWith("p_")) {
+                    try {
+                        int num = Integer.parseInt(ultimo.substring(2));
+                        return String.format("p_%02d", num + 1);
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        } catch (SQLException ignored) {}
+
+        return "p_01";
     }
 }

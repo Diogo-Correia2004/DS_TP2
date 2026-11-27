@@ -428,6 +428,7 @@ Conforme especificado na **US8**, o Gestor/Auditor dispõe de um painel estritam
 * **Opção 3 — Ver Relatos dos Moradores (US3 / CQRS):** Consulta todos os relatos recebidos na tabela `vista_relatos_membros` com `telhado_id`, `casa_id`, texto e data.
 * **Opção 4 — Ver Histórico de Avarias e Ações Operacionais (US7):** Acompanhamento visual de todas as ordens técnicas e avisos de limpeza emitidos pelo `ActionDispatcher`.
 * **Opção 5 — Estado Comunitário:** Visualização do painel de excedente e saldos.
+* **Opção 6 — Simular Avanço Temporal de 15 Minutos:** Permite ao gestor avançar 15 minutos no tempo num clique, publicando consumos, produções e fecho de período no RabbitMQ (com opção de simulação normal ou com quebra anómala no telhado para testar a ativação da IA e os relatos dos membros em tempo real!).
 
 ---
 
