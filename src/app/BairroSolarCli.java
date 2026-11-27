@@ -617,6 +617,11 @@ public class BairroSolarCli {
                              "ORDER BY id DESC LIMIT 10";
 
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath)) {
+            if (!tabelaExiste(conn, "auditoria_triagem")) {
+                mostrarAvisoServicoTriagem("auditoria de decisões de IA (US8)");
+                return;
+            }
+
             // 1. Métricas
             int total = 0;
             try (PreparedStatement ps = conn.prepareStatement(sqlContagem);
@@ -674,37 +679,42 @@ public class BairroSolarCli {
                      "origem_decisao, motivo_fallback, causa_final, justificacao_final, registado_em " +
                      "FROM auditoria_triagem WHERE id = ?";
 
-        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath);
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath)) {
+            if (!tabelaExiste(conn, "auditoria_triagem")) {
+                mostrarAvisoServicoTriagem("inspeção de decisões de IA (US8)");
+                return;
+            }
 
-            ps.setInt(1, Integer.parseInt(idStr));
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    System.out.println("\n====================================================================");
-                    System.out.printf("   DETALHES DO REGISTO DE AUDITORIA #%d%n", rs.getInt("id"));
-                    System.out.println("====================================================================");
-                    System.out.printf("  Telhado:           %s%n", rs.getString("telhado_id"));
-                    System.out.printf("  Rua:               %s%n", rs.getString("rua_id"));
-                    System.out.printf("  Período:           %s%n", rs.getString("periodo_id"));
-                    System.out.printf("  Data/Hora:         %s%n", rs.getString("registado_em"));
-                    System.out.printf("  Origem da Decisão: %s%n", rs.getString("origem_decisao"));
-                    System.out.printf("  Causa Final:       %s%n", rs.getString("causa_final").toUpperCase());
-                    System.out.printf("  Justificação:      %s%n", rs.getString("justificacao_final"));
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setInt(1, Integer.parseInt(idStr));
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        System.out.println("\n====================================================================");
+                        System.out.printf("   DETALHES DO REGISTO DE AUDITORIA #%d%n", rs.getInt("id"));
+                        System.out.println("====================================================================");
+                        System.out.printf("  Telhado:           %s%n", rs.getString("telhado_id"));
+                        System.out.printf("  Rua:               %s%n", rs.getString("rua_id"));
+                        System.out.printf("  Período:           %s%n", rs.getString("periodo_id"));
+                        System.out.printf("  Data/Hora:         %s%n", rs.getString("registado_em"));
+                        System.out.printf("  Origem da Decisão: %s%n", rs.getString("origem_decisao"));
+                        System.out.printf("  Causa Final:       %s%n", rs.getString("causa_final").toUpperCase());
+                        System.out.printf("  Justificação:      %s%n", rs.getString("justificacao_final"));
 
-                    String motivoFallback = rs.getString("motivo_fallback");
-                    if (motivoFallback != null) {
-                        System.out.printf("  Motivo Fallback:   %s%n", motivoFallback);
+                        String motivoFallback = rs.getString("motivo_fallback");
+                        if (motivoFallback != null) {
+                            System.out.printf("  Motivo Fallback:   %s%n", motivoFallback);
+                        }
+
+                        System.out.println("\n--- [CONTEXTO ENVIADO AO MODELO (JSON COM ISOLAMENTO DE DADOS - US8)] ---");
+                        System.out.println(rs.getString("contexto_enviado_json"));
+
+                        System.out.println("\n--- [RESPOSTA BRUTA RECEBIDA DO MODELO] ---");
+                        String bruta = rs.getString("resposta_bruta_llm");
+                        System.out.println(bruta != null ? bruta : "N/D (Decisão derivada por Fallback determinístico sem IA)");
+                        System.out.println("====================================================================");
+                    } else {
+                        System.out.println("❌ Não foi encontrado nenhum registo de auditoria com o ID " + idStr);
                     }
-
-                    System.out.println("\n--- [CONTEXTO ENVIADO AO MODELO (JSON COM ISOLAMENTO DE DADOS - US8)] ---");
-                    System.out.println(rs.getString("contexto_enviado_json"));
-
-                    System.out.println("\n--- [RESPOSTA BRUTA RECEBIDA DO MODELO] ---");
-                    String bruta = rs.getString("resposta_bruta_llm");
-                    System.out.println(bruta != null ? bruta : "N/D (Decisão derivada por Fallback determinístico sem IA)");
-                    System.out.println("====================================================================");
-                } else {
-                    System.out.println("❌ Não foi encontrado nenhum registo de auditoria com o ID " + idStr);
                 }
             }
         } catch (NumberFormatException e) {
@@ -723,30 +733,55 @@ public class BairroSolarCli {
         String sql = "SELECT id, evento_id, telhado_id, casa_id, texto_relato, timestamp_relato " +
                      "FROM vista_relatos_membros ORDER BY id DESC LIMIT 20";
 
-        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath);
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-
-            boolean encontrou = false;
-            while (rs.next()) {
-                encontrou = true;
-                int id = rs.getInt("id");
-                String telhado = rs.getString("telhado_id");
-                String casa = rs.getString("casa_id");
-                String texto = rs.getString("texto_relato");
-                String ts = rs.getString("timestamp_relato");
-
-                System.out.printf("  [Relato #%d] Telhado: %-10s | Casa: %-9s | Data: %s%n", id, telhado, casa, ts);
-                System.out.printf("    \"%s\"%n", texto);
-                System.out.println("  ------------------------------------------------------------------");
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath)) {
+            if (!tabelaExiste(conn, "vista_relatos_membros")) {
+                mostrarAvisoServicoTriagem("vista CQRS de relatos de membros (US3)");
+                return;
             }
 
-            if (!encontrou) {
-                System.out.println("✓ Ainda não existem relatos de moradores armazenados na vista CQRS.");
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+
+                boolean encontrou = false;
+                while (rs.next()) {
+                    encontrou = true;
+                    int id = rs.getInt("id");
+                    String telhado = rs.getString("telhado_id");
+                    String casa = rs.getString("casa_id");
+                    String texto = rs.getString("texto_relato");
+                    String ts = rs.getString("timestamp_relato");
+
+                    System.out.printf("  [Relato #%d] Telhado: %-10s | Casa: %-9s | Data: %s%n", id, telhado, casa, ts);
+                    System.out.printf("    \"%s\"%n", texto);
+                    System.out.println("  ------------------------------------------------------------------");
+                }
+
+                if (!encontrou) {
+                    System.out.println("✓ Ainda não existem relatos de moradores armazenados na vista CQRS.");
+                }
             }
         } catch (SQLException e) {
             System.err.println("❌ Erro ao consultar vista de relatos: " + e.getMessage());
         }
+    }
+
+    private boolean tabelaExiste(Connection conn, String nomeTabela) {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?")) {
+            ps.setString(1, nomeTabela);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    private void mostrarAvisoServicoTriagem(String funcionalidade) {
+        System.out.printf("%nℹ️  A funcionalidade de %s reside na base de dados do Serviço de Triagem (triagem.db).%n", funcionalidade);
+        System.out.println("   Segundo a arquitetura EDA (Database-per-Service), cada serviço gere a sua própria persistência.");
+        System.out.println("   Para consultar a auditoria de IA e as decisões do modelo, execute o CLI no contentor de Triagem:");
+        System.out.println("   > docker compose exec -it servico-triagem java -cp \"target/classes:lib/*\" app.BairroSolarCli");
     }
 
     private void listarHistoricoAvarias() {
@@ -971,12 +1006,17 @@ public class BairroSolarCli {
             System.out.printf("    • telhado_1: %.2f kW | telhado_2: %.2f kW | telhado_3: %.2f kW | telhado_4: %.2f kW%n",
                     prodTelhado1, prodTelhado2, prodTelhado3, prodTelhado4);
 
-            // 3. Publicar Encerramento do Período de 15 Minutos
+            // 3. Aguardar que as medições sejam processadas pelo AnomalyDetector antes de encerrar
+            //    (evita race condition: periodo.encerrado chegar antes das producao.medida)
+            System.out.println("  [AGUARDAR] A aguardar processamento das medições pelos serviços EDA...");
+            Thread.sleep(1200); // Tempo para o broker entregar e o AnomalyDetector processar as medições
+
+            // 4. Publicar Encerramento do Período de 15 Minutos
             System.out.printf("  [FECHO] A publicar evento 'periodo.encerrado' para %s...%n", proximoPeriodoId);
             publisher.publishPeriodoEncerrado(new eventos.PeriodoEncerradoEvent(proximoPeriodoId, timestamp), "fecho_" + proximoPeriodoId);
 
-            System.out.println("\n⏳ Período de 15 minutos concluído. A aguardar processamento assíncrono dos serviços EDA...");
-            Thread.sleep(1800); // Aguardar o processamento dos consumidores RabbitMQ
+            System.out.println("\n⏳ Período encerrado. A aguardar classificação da IA e ações operacionais...");
+            Thread.sleep(2500); // Aguardar triagem IA + ActionDispatcher após o fecho
 
             // 4. Apresentar Resultado Imediato da Reação do Sistema
             System.out.println("\n====================================================================");
@@ -1001,36 +1041,24 @@ public class BairroSolarCli {
                 }
             }
 
-            // 4.2 Diagnóstico de Triagem / IA (se tiver havido anomalia)
-            String triageDbPath = TriageConfig.loadFromEnv().dbPath();
-            String sqlIA = "SELECT telhado_id, origem_decisao, causa_final, justificacao_final FROM auditoria_triagem WHERE periodo_id = ?";
-            try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + triageDbPath);
-                 PreparedStatement ps = conn.prepareStatement(sqlIA)) {
-                ps.setString(1, proximoPeriodoId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        System.out.println("\n  ⚡ [TRIAGEM & IA ATIVADA]");
-                        System.out.printf("     Telhado com Anomalia: %s%n", rs.getString("telhado_id"));
-                        System.out.printf("     Origem da Decisão:    %s%n", rs.getString("origem_decisao"));
-                        System.out.printf("     Causa Identificada:   %s%n", rs.getString("causa_final").toUpperCase());
-                        System.out.printf("     Justificação:         \"%s\"%n", rs.getString("justificacao_final"));
-                    } else {
-                        System.out.println("  ✓ Nenhuma anomalia detetada na comunidade (produção dentro dos parâmetros normais).");
-                    }
-                }
-            }
-
-            // 4.3 Ações Operacionais / Ordens Emitidas
+            // 4.2 & 4.3 — Anomalias detetadas + Ações Operacionais Emitidas
+            // O CLI corre no contentor servico-operacional. A auditoria completa de IA
+            // reside no servico-triagem (contentor separado). Aqui mostramos o resultado
+            // operacional final: a ação gerada pelo ActionDispatcher após classificação da IA.
             String sqlAcao = "SELECT telhado_id, causa, tipo_acao, justificacao FROM pedidos_intervencao WHERE periodo_id = ?";
             try (Connection conn = databaseManager.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sqlAcao)) {
                 ps.setString(1, proximoPeriodoId);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
-                        System.out.println("\n  🔔 [AÇÃO OPERACIONAL DISPARADA]");
-                        System.out.printf("     Ação Executada:   %s%n", rs.getString("tipo_acao"));
-                        System.out.printf("     Alvo da Ação:     Telhado %s (Causa: %s)%n", rs.getString("telhado_id"), rs.getString("causa").toUpperCase());
+                        System.out.println("\n  ⚡ [ANOMALIA DETETADA — TRIAGEM & IA ATIVADA]");
+                        System.out.printf("     Telhado Afetado:  %s%n", rs.getString("telhado_id"));
+                        System.out.printf("     Causa (IA):       %s%n", rs.getString("causa").toUpperCase());
+                        System.out.printf("     Ação Disparada:   %s%n", rs.getString("tipo_acao"));
                         System.out.printf("     Instruções:       %s%n", rs.getString("justificacao"));
+                        System.out.println("     → Para detalhes da decisão de IA: use a Opção 1 (Auditoria IA) no menu do Gestor.");
+                    } else {
+                        System.out.println("  ✓ Nenhuma anomalia detetada (produção dentro dos parâmetros normais).");
                     }
                 }
             }
@@ -1043,7 +1071,8 @@ public class BairroSolarCli {
     }
 
     private String determinarProximoPeriodoId() {
-        String sql = "SELECT periodo_id FROM saldos_periodo ORDER BY rowid DESC LIMIT 1";
+        // Consulta primeiro a tabela de períodos operacionais e depois a de saldos
+        String sql = "SELECT periodo_id FROM periodos ORDER BY rowid DESC LIMIT 1";
         try (Connection conn = databaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {

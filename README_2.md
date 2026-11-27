@@ -395,40 +395,43 @@ java -cp "target/classes;target/test-classes;$jars" org.junit.platform.console.C
 
 ---
 
-## 9. Aplicação CLI Unificada (BairroSolarCli)
+## 9. Como Executar Tudo via Docker (Arquitetura EDA Pura)
 
-A interface interativa do sistema encontra-se unificada na aplicação `BairroSolarCli`. Ao iniciar, é apresentado um seletor de perfil que direciona o utilizador para o seu respetivo painel:
+Seguindo estritamente a **Event-Driven Architecture (EDA)** descrita no [ARCHITECTURE.md](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/ARCHITECTURE.md), os serviços correm isolados nos seus contentores Docker nativos e comunicam exclusivamente através de eventos no RabbitMQ (`bairro.solar.events`):
 
+### 1. Iniciar os Serviços no Docker
 ```powershell
-java -cp "target/classes;lib/*" app.BairroSolarCli
+docker compose up -d
+```
+Verifica que os 3 contentores estão ativos e saudáveis:
+```powershell
+docker compose ps
 ```
 
-### Seletor de Perfil Inicial:
-```text
-====================================================================
-            BEM-VINDO À COMUNIDADE ENERGÉTICA BAIRRO SOLAR          
-====================================================================
-  Selecione o seu Perfil de Acesso:
-  1 — Membro da Comunidade (Cliente)
-  2 — Gestor / Auditor do Sistema (US8 - Visualização e Auditoria)
-  0 — Sair da Aplicação
+### 2. Abrir a Consola Interativa do Bairro Solar via Docker
+Podes abrir a aplicação diretamente dentro do contentor:
+```powershell
+docker compose exec servico-operacional java -cp "target/classes:lib/*" app.BairroSolarCli
 ```
 
-### Painel 1 — Membro da Comunidade (Cliente)
-* **Login / Registo:** Validação estrita de 1 utilizador por casa (chave única `casa_id`).
-* **Opção 1 & 2:** Consulta do estado do painel de excedente e histórico de saldos.
-* **Opção 3:** Notificações do telhado (alertas de limpeza e pedidos de intervenção).
-* **Opção 4:** Lista de vizinhos que partilham o mesmo telhado solar.
-* **Opção 5 — Submeter Relato Operacional (US3):** Permite ao membro relatar em texto livre ocorrências nos seus painéis (ex.: andaimes, pó/folhas, avarias). O relato é publicado como evento `relato.recebido` via RabbitMQ e fica imediatamente acessível na vista CQRS do Serviço de Triagem.
+### 3. Executar Simulações de Cenários via Docker
+Para testar a reação dos serviços a qualquer cenário de teste:
+```powershell
+# Cenário de Sujidade (ativa notificação aos membros)
+docker compose exec servico-operacional java -cp "target/classes:lib/*" simulador_bairro.SimulatorRunner evals/cenarios/sujidade.json
 
-### Painel 2 — Gestor da Cooperativa & Auditor do Sistema (US8)
-Conforme especificado na **US8**, o Gestor/Auditor dispõe de um painel estritamente focado em **visualização, rastreabilidade e auditoria** (sem realizar alterações manuais sobre o sistema):
-* **Opção 1 — Painel de Auditoria de IA & Fallback (US8):** Métricas de transparência por origem (`IA`, `FALLBACK_KEYWORDS`, `FALLBACK_OMISSAO`) e histórico das últimas classificações.
-* **Opção 2 — Inspecionar Decisão por ID:** Visualização forense do JSON de contexto com isolamento contra Prompt Injection, resposta bruta do LLM e justificação final.
-* **Opção 3 — Ver Relatos dos Moradores (US3 / CQRS):** Consulta todos os relatos recebidos na tabela `vista_relatos_membros` com `telhado_id`, `casa_id`, texto e data.
-* **Opção 4 — Ver Histórico de Avarias e Ações Operacionais (US7):** Acompanhamento visual de todas as ordens técnicas e avisos de limpeza emitidos pelo `ActionDispatcher`.
-* **Opção 5 — Estado Comunitário:** Visualização do painel de excedente e saldos.
-* **Opção 6 — Simular Avanço Temporal de 15 Minutos:** Permite ao gestor avançar 15 minutos no tempo num clique, publicando consumos, produções e fecho de período no RabbitMQ (com opção de simulação normal ou com quebra anómala no telhado para testar a ativação da IA e os relatos dos membros em tempo real!).
+# Cenário de Avaria (ativa intervenção do gestor)
+docker compose exec servico-operacional java -cp "target/classes:lib/*" simulador_bairro.SimulatorRunner evals/cenarios/avaria.json
+
+# Cenário de Sombra
+docker compose exec servico-operacional java -cp "target/classes:lib/*" simulador_bairro.SimulatorRunner evals/cenarios/sombra.json
+```
+
+### 4. Acompanhar os Eventos em Tempo Real nos Logs do Docker
+Num segundo terminal, podes ver os eventos a serem consumidos e classificados pela IA:
+```powershell
+docker compose logs -f
+```
 
 ---
 
@@ -439,3 +442,19 @@ Conforme especificado na **US8**, o Gestor/Auditor dispõe de um painel estritam
 | **`sombra.json`** | `sombra` | **IGNORAR** — Nenhuma ação operacional necessária (sombreamento por gruas, andaimes ou nuvens é transitório e não requer limpeza nem reparação). | Apenas nos logs do serviço operacional. **Não gera notificação nem pedido.** |
 | **`sujidade.json`** | `sujidade` | **NOTIFICACAO_LIMPEZA_MEMBRO** — Notificação enviada a **todos** os membros com frações no telhado afetado (`telhado_3`). | • **No Cliente:** Entrar como `casa_105` ou `casa_106` (telhado_3) -> Opção 3.<br>• **No Gestor:** Opção 4 (Histórico). |
 | **`avaria.json`** | `avaria` | **INTERVENCAO_GESTOR** — Registo de pedido de intervenção técnica urgente para os técnicos da cooperativa. | • **No Cliente:** Opção 3 do telhado afetado.<br>• **No Gestor:** Opção 4 (Histórico). |
+
+---
+
+## 11. Como Reinicializar o Ambiente do Zero (Factory Reset)
+
+Para limpar todas as bases de dados SQLite e esvaziar todas as filas de mensagens do RabbitMQ, simulando a primeira vez que o sistema corre:
+
+```powershell
+.\scripts\reset_ambiente.ps1
+```
+
+Ou manualmente num único comando:
+```powershell
+docker compose down -v; Remove-Item src/servico_operacional/data/*.db*, src/servico_triagem/data/*.db* -Force; docker compose up -d
+```
+No próximo arranque, o `DatabaseManager` recria automaticamente as bases de dados a partir dos ficheiros `.sql`, permitindo começar uma simulação limpa a partir do período `p_01`.

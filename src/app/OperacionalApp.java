@@ -74,10 +74,7 @@ public class OperacionalApp {
             balanceConsumer.startConsuming();
 
             // 5.2 AnomalyDetector
-            AnomalyRepository anomalyRepo = new AnomalyRepository(dbManager);
-            AnomalyThresholdPolicy anomalyPolicy = new AnomalyThresholdPolicy();
-            AnomalyDetectionService anomalyService = new AnomalyDetectionService(anomalyRepo, anomalyPolicy, null);
-            ProductionMeasurementConsumer anomalyConsumer = new ProductionMeasurementConsumer(rabbitConnection, config, anomalyService);
+            ProductionMeasurementConsumer anomalyConsumer = new ProductionMeasurementConsumer(rabbitConnection, config, dbManager);
             anomalyConsumer.startConsuming();
 
             // 5.3 ActionDispatcher

@@ -37,7 +37,7 @@ public class DatabaseManager {
 
             try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
                 stmt.execute("PRAGMA foreign_keys = ON;");
-                stmt.execute("PRAGMA journal_mode = WAL;");
+                stmt.execute("PRAGMA journal_mode = DELETE;");
 
                 String schemaSql = loadSchemaSql();
                 for (String sqlStatement : schemaSql.split(";")) {
