@@ -392,3 +392,49 @@ java -cp "target/classes;target/test-classes;$jars" org.junit.platform.console.C
 | **F2 — Excedente** | Início e fim publicados só na transição de estado e recebidos por dois consumidores independentes com filas separadas. | Demonstrado no `SurplusWarningConsumerTest` e `SurplusPanelTest` (filas `warning_notificator_queue` e `panel_excedent_queue`). |
 | **F3 — Triagem** | Uma anomalia de cada causa com a ação certa. A tentativa de injeção no relato não altera a decisão. | Demonstrado nos cenários de `evals/` e `AnomalyClassifierTest` (100% de precisão nos evals). |
 | **F4 — Resiliência** | Perante falha, timeout ou indisponibilidade da IA, F1 e F2 continuam normalmente e a triagem aplica a salvaguarda determinística sem exceções não tratadas. | Demonstrado no teste de resiliência F4 do `EvalRunner` e no `AnomalyClassifierTest.testFallbackOmissaoAvariaQuandoIAFalha`. |
+
+---
+
+## 9. Aplicação CLI Unificada (BairroSolarCli)
+
+A interface interativa do sistema encontra-se unificada na aplicação `BairroSolarCli`. Ao iniciar, é apresentado um seletor de perfil que direciona o utilizador para o seu respetivo painel:
+
+```powershell
+java -cp "target/classes;lib/*" app.BairroSolarCli
+```
+
+### Seletor de Perfil Inicial:
+```text
+====================================================================
+            BEM-VINDO À COMUNIDADE ENERGÉTICA BAIRRO SOLAR          
+====================================================================
+  Selecione o seu Perfil de Acesso:
+  1 — Membro da Comunidade (Cliente)
+  2 — Gestor / Auditor do Sistema (US8 - Visualização e Auditoria)
+  0 — Sair da Aplicação
+```
+
+### Painel 1 — Membro da Comunidade (Cliente)
+* **Login / Registo:** Validação estrita de 1 utilizador por casa (chave única `casa_id`).
+* **Opção 1 & 2:** Consulta do estado do painel de excedente e histórico de saldos.
+* **Opção 3:** Notificações do telhado (alertas de limpeza e pedidos de intervenção).
+* **Opção 4:** Lista de vizinhos que partilham o mesmo telhado solar.
+* **Opção 5 — Submeter Relato Operacional (US3):** Permite ao membro relatar em texto livre ocorrências nos seus painéis (ex.: andaimes, pó/folhas, avarias). O relato é publicado como evento `relato.recebido` via RabbitMQ e fica imediatamente acessível na vista CQRS do Serviço de Triagem.
+
+### Painel 2 — Gestor da Cooperativa & Auditor do Sistema (US8)
+Conforme especificado na **US8**, o Gestor/Auditor dispõe de um painel estritamente focado em **visualização, rastreabilidade e auditoria** (sem realizar alterações manuais sobre o sistema):
+* **Opção 1 — Painel de Auditoria de IA & Fallback (US8):** Métricas de transparência por origem (`IA`, `FALLBACK_KEYWORDS`, `FALLBACK_OMISSAO`) e histórico das últimas classificações.
+* **Opção 2 — Inspecionar Decisão por ID:** Visualização forense do JSON de contexto com isolamento contra Prompt Injection, resposta bruta do LLM e justificação final.
+* **Opção 3 — Ver Relatos dos Moradores (US3 / CQRS):** Consulta todos os relatos recebidos na tabela `vista_relatos_membros` com `telhado_id`, `casa_id`, texto e data.
+* **Opção 4 — Ver Histórico de Avarias e Ações Operacionais (US7):** Acompanhamento visual de todas as ordens técnicas e avisos de limpeza emitidos pelo `ActionDispatcher`.
+* **Opção 5 — Estado Comunitário:** Visualização do painel de excedente e saldos.
+
+---
+
+## 10. Guia Rápido: Por que é que um Cenário gera (ou não) Notificações?
+
+| Cenário | Causa Diagnosticada | Ação Operacional (ActionDispatcher) | Onde Verificar |
+| :--- | :--- | :--- | :--- |
+| **`sombra.json`** | `sombra` | **IGNORAR** — Nenhuma ação operacional necessária (sombreamento por gruas, andaimes ou nuvens é transitório e não requer limpeza nem reparação). | Apenas nos logs do serviço operacional. **Não gera notificação nem pedido.** |
+| **`sujidade.json`** | `sujidade` | **NOTIFICACAO_LIMPEZA_MEMBRO** — Notificação enviada a **todos** os membros com frações no telhado afetado (`telhado_3`). | • **No Cliente:** Entrar como `casa_105` ou `casa_106` (telhado_3) -> Opção 3.<br>• **No Gestor:** Opção 4 (Histórico). |
+| **`avaria.json`** | `avaria` | **INTERVENCAO_GESTOR** — Registo de pedido de intervenção técnica urgente para os técnicos da cooperativa. | • **No Cliente:** Opção 3 do telhado afetado.<br>• **No Gestor:** Opção 4 (Histórico). |

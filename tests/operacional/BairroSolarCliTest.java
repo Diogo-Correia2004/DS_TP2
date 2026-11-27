@@ -144,6 +144,48 @@ public class BairroSolarCliTest {
         });
     }
 
+    @Test
+    void testSubmissaoDeRelatoOperacionalUS3() {
+        java.util.concurrent.atomic.AtomicReference<eventos.RelatoRecebidoEvent> publicado = new java.util.concurrent.atomic.AtomicReference<>();
+        app.BairroSolarCli.RelatoPublisher mockPublisher = publicado::set;
+
+        app.BairroSolarCli cli = new app.BairroSolarCli(dbManager, mockPublisher);
+        cli.setSessaoAtualParaTestes(new app.BairroSolarCli.MembroSessao(
+                "casa_103",
+                "telhado_2",
+                "rua_do_sol",
+                "João Silva",
+                "912345678"
+        ));
+
+        boolean sucesso = cli.submeterRelato("Notei que os painéis do telhado 2 estão cobertos de folhas secas");
+        assertTrue(sucesso);
+        assertNotNull(publicado.get());
+        assertEquals("telhado_2", publicado.get().telhadoId());
+        assertEquals("casa_103", publicado.get().casaId());
+        assertTrue(publicado.get().textoRelato().contains("folhas secas"));
+    }
+
+    @Test
+    void testSubmissaoRelatoVazioRejeitada() {
+        java.util.concurrent.atomic.AtomicBoolean chamado = new java.util.concurrent.atomic.AtomicBoolean(false);
+        app.BairroSolarCli.RelatoPublisher mockPublisher = event -> chamado.set(true);
+
+        app.BairroSolarCli cli = new app.BairroSolarCli(dbManager, mockPublisher);
+        cli.setSessaoAtualParaTestes(new app.BairroSolarCli.MembroSessao(
+                "casa_103",
+                "telhado_2",
+                "rua_do_sol",
+                "João Silva",
+                "912345678"
+        ));
+
+        assertFalse(cli.submeterRelato(""));
+        assertFalse(cli.submeterRelato("   "));
+        assertFalse(cli.submeterRelato(null));
+        assertFalse(chamado.get(), "Não deve publicar mensagens quando o texto é inválido");
+    }
+
     public static void main(String[] args) {
         System.out.println("==================================================");
         System.out.println("     A EXECUTAR TESTES DA CLI E MEMBROS           ");

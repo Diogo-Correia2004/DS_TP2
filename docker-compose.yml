@@ -16,6 +16,8 @@ services:
     environment:
       - RABBITMQ_HOST=broker
       - RABBITMQ_PORT=5672
+    volumes:
+      - ./src/servico_operacional/data:/app/src/servico_operacional/data
     depends_on:
       broker:
         condition: service_healthy
@@ -27,6 +29,8 @@ services:
       - RABBITMQ_HOST=broker
       - RABBITMQ_PORT=5672
       - USE_FAKE_MODEL=true
+    volumes:
+      - ./src/servico_triagem/data:/app/src/servico_triagem/data
     depends_on:
       broker:
         condition: service_healthy
