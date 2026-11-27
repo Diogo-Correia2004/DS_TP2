@@ -72,7 +72,7 @@ Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre 
 
 ### 🟢 1. Iniciar o Serviço Operacional
 
-* **Opção A (IDE):** Abrir [src/app/OperacionalApp.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/src/app/OperacionalApp.java) e clicar em **"Run"**.
+* **Opção A (IDE):** Abrir [src/app/OperacionalApp.java] e clicar em **"Run"**.
 * **Opção B (Maven):**
   ```powershell
   mvn test-compile exec:java -Dexec.mainClass="app.OperacionalApp"
@@ -87,7 +87,7 @@ Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre 
 
 ### 🟢 2. Iniciar o Serviço de Triagem
 
-* **Opção A (IDE):** Abrir [src/app/TriagemApp.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/src/app/TriagemApp.java) e clicar em **"Run"**.
+* **Opção A (IDE):** Abrir [src/app/TriagemApp.java] e clicar em **"Run"**.
 * **Opção B (Maven):**
   * Com Modelo Falso (Mock):
     ```powershell
@@ -111,7 +111,7 @@ Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre 
 
 Injeta as leituras de produção e consumo, relatos de moradores, reenvios duplicados do gateway e o encerramento do período:
 
-* **Opção A (IDE):** Abrir [simulador_bairro/SimulatorRunner.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/simulador_bairro/SimulatorRunner.java) e clicar em **"Run"**.
+* **Opção A (IDE):** Abrir [simulador_bairro/SimulatorRunner.java] e clicar em **"Run"**.
 * **Opção B (Maven):**
   ```powershell
   mvn test-compile exec:java -Dexec.mainClass="simulador_bairro.SimulatorRunner"
@@ -141,7 +141,7 @@ Injeta as leituras de produção e consumo, relatos de moradores, reenvios dupli
 
 Podes consultar o estado da comunidade ou submeter decisões manuais:
 
-* **Opção A (IDE):** Abrir [src/app/BairroSolarCli.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/src/app/BairroSolarCli.java) e clicar em **"Run"**.
+* **Opção A (IDE):** Abrir [src/app/BairroSolarCli.java] e clicar em **"Run"**.
 * **Opção B (Maven):**
   ```powershell
   mvn test-compile exec:java -Dexec.mainClass="app.BairroSolarCli"
@@ -318,7 +318,7 @@ A pasta `evals/` contém os cenários de teste de avaliação especificados no e
 Podes executar os evals de qualquer uma das três formas:
 
 #### 🧪 Forma 1 — Pelo IDE (VS Code / IntelliJ)
-1. Abre o ficheiro [evals/EvalRunner.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/evals/EvalRunner.java).
+1. Abre o ficheiro [evals/EvalRunner.java].
 2. Clica no botão **"Run"** / **"Run Java"** no canto superior direito do editor (ou no CodeLens por cima do método `main`).
 3. Por defeito, corre em modo Mock determinístico (100% dos testes em ms). Para correr com o modelo real, podes passar `--real` nos argumentos de execução do IDE ou definir a variável de ambiente `USE_REAL_MODEL=true`.
 
@@ -355,14 +355,14 @@ Podes executar os evals de qualquer uma das três formas:
 
 ### Teste de Ligação Direta ao Ollama (OllamaIntegrationTest)
 Se quiseres testar unicamente a ligação REST ao Ollama e a validação do formato JSON:
-* **No IDE:** Abrir [tests/triagem/OllamaIntegrationTest.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/tests/triagem/OllamaIntegrationTest.java) e clicar em **"Run"**.
+* **No IDE:** Abrir [tests/triagem/OllamaIntegrationTest.java] e clicar em **"Run"**.
 * **Via Maven:** `mvn test-compile exec:java -Dexec.mainClass="triagem.OllamaIntegrationTest"`
 * **Via PowerShell:** `java -cp "target/classes;target/test-classes;lib/*" triagem.OllamaIntegrationTest`
 
 #### 📊 Relatórios Gerados
 Após a execução, os resultados detalhados ficam disponíveis em:
-* [evals/evals_report.json](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/evals/evals_report.json) (Relatório em JSON com métricas de precisão e latência)
-* [evals/evals_report.txt](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/evals/evals_report.txt) (Relatório legível em texto)
+* [evals/evals_report.json](Relatório em JSON com métricas de precisão e latência)
+* [evals/evals_report.txt](Relatório legível em texto)
 
 ---
 
