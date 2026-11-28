@@ -61,23 +61,40 @@ docker compose up -d
 
 ## 4. Como Testar o Sistema Ponta a Ponta (Tempo Real)
 
-Todos os pontos de entrada do sistema possuem o método padrão `public static void main(String[] args)`. Isto significa que podes executá-los de **três formas distintas**:
+Todos os pontos de entrada do sistema possuem o método padrão `public static void main(String[] args)`. Podem ser executados de **duas formas**:
 1. **Pelo IDE (VS Code / IntelliJ):** Basta abrir o ficheiro `.java` correspondente no editor e clicar no botão **"Run"** (ou "Run Java" no canto superior direito / CodeLens sobre o método `main`).
-2. **Via Maven:** Utilizando o comando `mvn test-compile exec:java -Dexec.mainClass="..."`.
-3. **Via Linha de Comandos (PowerShell):** Utilizando `java -cp ...`.
+2. **Via Linha de Comandos (PowerShell no Windows):** Utilizando `java -cp "target/classes;lib/*" ...` (no Windows o separador de classpath é o ponto e vírgula `;`).
 
-Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre **3 a 4 terminais** (ou 3 separadores no terminal do VS Code) com o broker RabbitMQ a correr.
+> 💡 **Nota sobre Compilação no Windows:** O projeto utiliza os ficheiros `.class` gerados em `target/classes/` e as bibliotecas em `lib/`. Caso alteres ficheiros `.java`, podes compilá-los diretamente pelo IDE (Run) ou via terminal:
+> ```powershell
+> javac -encoding UTF-8 -cp "lib/*" -d target/classes (Get-ChildItem -Recurse src/*.java | ForEach-Object { $_.FullName })
+> ```
+
+> ⚠️ **AVISO IMPORTANTE (Evitar Processos Duplicados):**
+> O comando `docker compose up -d` arranca automaticamente **3 contentores**: o broker RabbitMQ, o `servico-operacional` e o `servico-triagem`.
+> **NUNCA corras o `OperacionalApp` ou o `TriagemApp` no teu IDE/terminal se os contentores correspondentes já estiverem a correr no Docker Desktop!**
+> Se o fizeres, terás duas instâncias a disputar as mesmas filas no RabbitMQ (mensagens divididas por *Round-Robin*) e conflitos de escrita nos ficheiros SQLite (`database is locked`).
+> 
+> **Tens de escolher uma de duas abordagens:**
+> * **Abordagem 1 (Tudo no Docker — Recomendada):** Deixa os contentores a correr no Docker Desktop. Para ver os prints/logs em tempo real, abre terminais e corre:
+>   ```powershell
+>   docker compose logs -f servico-operacional servico-triagem
+>   ```
+> * **Abordagem 2 (Serviços no IDE/Terminal):** Mantém **apenas** o broker ligado no Docker e para os outros dois:
+>   ```powershell
+>   docker compose up -d broker
+>   docker compose stop servico-operacional servico-triagem
+>   ```
+>   Depois sim, executa o `OperacionalApp` e o `TriagemApp` diretamente no teu IDE ou terminal.
+
+Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre **3 a 4 terminais** (ou separadores no terminal do VS Code) com o broker RabbitMQ a correr.
 
 ---
 
-### 🟢 1. Iniciar o Serviço Operacional
+### 1. Iniciar o Serviço Operacional
 
-* **Opção A (IDE):** Abrir [src/app/OperacionalApp.java] e clicar em **"Run"**.
-* **Opção B (Maven):**
-  ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="app.OperacionalApp"
-  ```
-* **Opção C (Terminal Java direto):**
+* **Opção A (IDE):** Abrir `src/app/OperacionalApp.java` e clicar em **"Run"**.
+* **Opção B (Terminal PowerShell):**
   ```powershell
   java -cp "target/classes;lib/*" app.OperacionalApp
   ```
@@ -85,37 +102,31 @@ Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre 
 
 ---
 
-### 🟢 2. Iniciar o Serviço de Triagem
+### 2. Iniciar o Serviço de Triagem
 
-* **Opção A (IDE):** Abrir [src/app/TriagemApp.java] e clicar em **"Run"**.
-* **Opção B (Maven):**
-  * Com Modelo Falso (Mock):
-    ```powershell
-    $env:USE_FAKE_MODEL="true"
-    mvn test-compile exec:java -Dexec.mainClass="app.TriagemApp"
-    ```
-  * Com Modelo Real (Ollama local ativo):
-    ```powershell
-    $env:USE_FAKE_MODEL="false"
-    mvn test-compile exec:java -Dexec.mainClass="app.TriagemApp"
-    ```
-* **Opção C (Terminal Java direto):**
+* **Opção A (IDE):** Abrir `src/app/TriagemApp.java` e clicar em **"Run"**.
+* **Opção B (Terminal PowerShell — com Modelo Falso / Mock Determinístico):**
   ```powershell
   $env:USE_FAKE_MODEL="true"
+  java -cp "target/classes;lib/*" app.TriagemApp
+  ```
+* **Opção C (Terminal PowerShell — com Modelo Real Ollama local ativo):**
+  ```powershell
+  $env:USE_FAKE_MODEL="false"
   java -cp "target/classes;lib/*" app.TriagemApp
   ```
 
 ---
 
-### 🟢 3. Executar o Simulador do Bairro
+### 3. Executar o Simulador do Bairro
 
 O simulador injeta as leituras de produção e consumo, relatos de moradores, reenvios duplicados do gateway, medições atrasadas pós-fecho e o encerramento do período (`periodo.encerrado`).
 
 Tens duas formas de o executar:
 
-#### 🌟 Método 1: `SimuladorApp` (Recomendado — Menu Interativo & Períodos Dinâmicos)
+#### Método 1: `SimuladorApp` (Recomendado — Menu Interativo & Períodos Dinâmicos)
 
-A aplicação [src/app/SimuladorApp.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2/src/app/SimuladorApp.java) carrega todos os cenários diretamente a partir dos ficheiros JSON de avaliação (`evals/cenarios/` e `simulador_bairro/cenarios/`), oferecendo um menu interativo e **adaptação dinâmica em memória**:
+A aplicação [SimuladorApp.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/src/app/SimuladorApp.java) carrega todos os cenários diretamente a partir dos ficheiros JSON de avaliação (`evals/cenarios/` e `simulador_bairro/cenarios/`), oferecendo um menu interativo e **adaptação dinâmica em memória**:
 
 * **O que permite fazer:**
   1. **Evita Bloqueios por Idempotência:** Consulta a base de dados (`operacional.db`) e adapta automaticamente os IDs (`p_01`, `p_02`, `p_03`...) e o timestamp (`Instant.now()`), permitindo executar simulações consecutivas **sem precisar de apagar as bases de dados**!
@@ -127,17 +138,12 @@ A aplicação [src/app/SimuladorApp.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2
   4. **Cenário Base e Customizado:** Permite correr o cenário padrão do bairro ou qualquer ficheiro JSON personalizado.
 
 * **Como executar pelo IDE (Botão "Run"):**
-  1. No VS Code / IntelliJ, abre o ficheiro [src/app/SimuladorApp.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2/src/app/SimuladorApp.java).
+  1. No VS Code / IntelliJ, abre o ficheiro `src/app/SimuladorApp.java`.
   2. Clica no botão **"Run"** que surge sobre a linha do método `public static void main(String[] args)`.
 
 * **Como executar pelo Terminal (PowerShell):**
   ```powershell
   java -cp "target/classes;lib/*" app.SimuladorApp
-  ```
-
-* **Como executar via Maven:**
-  ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="app.SimuladorApp"
   ```
 
 ---
@@ -146,14 +152,10 @@ A aplicação [src/app/SimuladorApp.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2
 
 Se preferires correr diretamente um ficheiro JSON estático sem menu interativo:
 
-* **Pelo IDE:** Abrir [src/simulador_bairro/SimulatorRunner.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2/src/simulador_bairro/SimulatorRunner.java) e clicar em **"Run"** (carrega `cenario_base.json` por defeito).
-* **Pelo Terminal (passando o ficheiro pretendido):**
+* **Pelo IDE:** Abrir `src/simulador_bairro/SimulatorRunner.java` e clicar em **"Run"** (carrega `cenario_base.json` por defeito).
+* **Pelo Terminal PowerShell (passando o ficheiro pretendido):**
   ```powershell
   java -cp "target/classes;lib/*" simulador_bairro.SimulatorRunner evals/cenarios/saldo_e_excedente_f1_f2.json
-  ```
-* **Via Maven:**
-  ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="simulador_bairro.SimulatorRunner" -Dexec.args="evals/cenarios/saldo_e_excedente_f1_f2.json"
   ```
 
 **O que deves observar nos terminais:**
@@ -172,16 +174,12 @@ Se preferires correr diretamente um ficheiro JSON estático sem menu interativo:
 
 ---
 
-### 🟢 4. Linha de Comandos Interativa (CLI)
+### 4. Linha de Comandos Interativa (CLI)
 
 Podes consultar o estado da comunidade ou submeter decisões manuais:
 
-* **Opção A (IDE):** Abrir [src/app/BairroSolarCli.java] e clicar em **"Run"**.
-* **Opção B (Maven):**
-  ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="app.BairroSolarCli"
-  ```
-* **Opção C (Terminal Java direto):**
+* **Opção A (IDE):** Abrir `src/app/BairroSolarCli.java` e clicar em **"Run"**.
+* **Opção B (Terminal PowerShell):**
   ```powershell
   java -cp "target/classes;lib/*" app.BairroSolarCli
   ```
@@ -350,37 +348,23 @@ A pasta `evals/` contém os cenários de teste de avaliação especificados no e
 
 ### Executar os Evals
 
-Podes executar os evals de qualquer uma das três formas:
+Podes executar os evals de duas formas:
 
-#### 🧪 Forma 1 — Pelo IDE (VS Code / IntelliJ)
-1. Abre o ficheiro [evals/EvalRunner.java].
+#### Forma 1 — Pelo IDE (VS Code / IntelliJ)
+1. Abre o ficheiro `evals/EvalRunner.java`.
 2. Clica no botão **"Run"** / **"Run Java"** no canto superior direito do editor (ou no CodeLens por cima do método `main`).
 3. Por defeito, corre em modo Mock determinístico (100% dos testes em ms). Para correr com o modelo real, podes passar `--real` nos argumentos de execução do IDE ou definir a variável de ambiente `USE_REAL_MODEL=true`.
 
 ---
 
-#### 🧪 Forma 2 — Via Maven
+#### Forma 2 — Via Linha de Comandos (PowerShell direta)
 
-* **Modo Falso / Mock Determinístico (Recomendado para CI/CD):**
-  ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="evals.EvalRunner"
-  ```
-
-* **Modo Real com Ollama local (`llama3.2:3b` a temperatura 0):**
-  ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="evals.EvalRunner" -Dexec.args="--real"
-  ```
-
----
-
-#### 🧪 Forma 3 — Via Linha de Comandos (PowerShell direta)
-
-* **Modo Falso / Mock Determinístico:**
+* **Modo Falso / Mock Determinístico (Recomendado):**
   ```powershell
   java -cp "target/classes;lib/*" evals.EvalRunner
   ```
 
-* **Modo Real com Ollama local:**
+* **Modo Real com Ollama local (`llama3.2:3b` a temperatura 0):**
   ```powershell
   java -cp "target/classes;lib/*" evals.EvalRunner --real
   ```
@@ -390,11 +374,14 @@ Podes executar os evals de qualquer uma das três formas:
 
 ### Teste de Ligação Direta ao Ollama (OllamaIntegrationTest)
 Se quiseres testar unicamente a ligação REST ao Ollama e a validação do formato JSON:
-* **No IDE:** Abrir [tests/triagem/OllamaIntegrationTest.java] e clicar em **"Run"**.
-* **Via Maven:** `mvn test-compile exec:java -Dexec.mainClass="triagem.OllamaIntegrationTest"`
-* **Via PowerShell:** `java -cp "target/classes;target/test-classes;lib/*" triagem.OllamaIntegrationTest`
+* **No IDE:** Abrir `tests/triagem/OllamaIntegrationTest.java` e clicar em **"Run"**.
+* **Via PowerShell:**
+  ```powershell
+  $jars = (Get-ChildItem lib/*.jar | ForEach-Object { $_.FullName }) -join ";"
+  java -cp "target/classes;target/test-classes;$jars" triagem.OllamaIntegrationTest
+  ```
 
-#### 📊 Relatórios Gerados
+#### Relatórios Gerados
 Após a execução, os resultados detalhados ficam disponíveis em:
 * [evals/evals_report.json](Relatório em JSON com métricas de precisão e latência)
 * [evals/evals_report.txt](Relatório legível em texto)
@@ -403,7 +390,7 @@ Após a execução, os resultados detalhados ficam disponíveis em:
 
 ## 7. Como Executar os Testes Automatizados (JUnit 5)
 
-O projeto possui **65 testes unitários e de integração** que cobrem a lógica de negócio, idempotência, isolamento de prompts, resiliência perante falhas e serialização de eventos:
+O projeto possui **67 testes unitários e de integração** que cobrem a lógica de negócio, idempotência, isolamento de prompts, resiliência perante falhas e serialização de eventos:
 
 ```powershell
 $jars = (Get-ChildItem lib/*.jar | ForEach-Object { $_.FullName }) -join ";"
@@ -437,7 +424,6 @@ Seguindo estritamente a **Event-Driven Architecture (EDA)** descrita no [ARCHITE
 ### 1. Iniciar os Serviços no Docker
 ```powershell
 docker compose up -d
-docker compose up -d broker
 ```
 Verifica que os 3 contentores estão ativos e saudáveis:
 ```powershell
@@ -445,9 +431,9 @@ docker compose ps
 ```
 
 ### 2. Abrir a Consola Interativa do Bairro Solar via Docker
-Podes abrir a aplicação diretamente dentro do contentor:
+Podes abrir a aplicação diretamente dentro do contentor (com terminal interativo `-it`):
 ```powershell
-docker compose exec servico-operacional java -cp "target/classes:lib/*" app.BairroSolarCli
+docker compose exec -it servico-operacional java -cp "target/classes:lib/*" app.BairroSolarCli
 ```
 
 ### 3. Executar Simulações de Cenários via Docker
