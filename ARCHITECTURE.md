@@ -801,7 +801,6 @@ simulador_bairro/
 ```
 
 ### Diretrizes para a IA ao gerar código de persistência
-### Diretrizes para a IA ao gerar código de persistência
 - A camada `persistence/` de cada componente do **Serviço Operacional** deve ligar-se a `src/servico_operacional/data/operacional.db` (via `DatabaseManager` em `servico_operacional/infrastructure/database/`).
 - A camada `persistence/` de cada componente do **Serviço de Triagem** deve ligar-se a `src/servico_triagem/data/triagem.db` (via `DatabaseManager` em `servico_triagem/infrastructure/database/`).
 - Se o ficheiro `.db` ainda não existir, a aplicação deve inicializá-lo automaticamente executando o respetivo `schema_*.sql` (ou as instruções `CREATE TABLE IF NOT EXISTS`).
