@@ -33,7 +33,7 @@ public class OllamaModelClient implements ModelInterface {
         this.modelName = modelName;
         this.timeout = Duration.ofMillis(timeoutMs);
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(3))
+                .connectTimeout(Duration.ofSeconds(30))
                 .build();
     }
 

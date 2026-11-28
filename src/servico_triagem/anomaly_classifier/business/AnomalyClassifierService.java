@@ -21,6 +21,12 @@ public class AnomalyClassifierService {
 
     private static final Logger logger = LoggerFactory.getLogger(AnomalyClassifierService.class);
 
+    /**
+     * Variável de depuração: define se os prints detalhados de triagem são apresentados na consola.
+     * Podes alterar diretamente aqui para true (ativado) ou false (desativado).
+     */
+    public static boolean DEBUG = true;
+
     private final ReadModelService readModelService;
     private final ModelInterface modelClient;
     private final ContextBuilder contextBuilder;
@@ -52,6 +58,11 @@ public class AnomalyClassifierService {
 
         logger.info("[TRIAGEM] A iniciar diagnóstico para anomalia do telhado {} (Rua {}, Período {})",
                 event.telhadoId(), event.ruaId(), event.periodoId());
+
+        if (DEBUG) {
+            System.out.printf("%n[TRIAGEM DEBUG] Recebida ordem para avaliar potencial anomalia no telhado %s (%s, %s)... A avaliar...%n",
+                    event.telhadoId(), event.ruaId(), event.periodoId());
+        }
 
         // 1. Montar contexto de dados e prompt seguro
         String systemPrompt = contextBuilder.getSystemPrompt();
@@ -85,6 +96,11 @@ public class AnomalyClassifierService {
             logger.info("[TRIAGEM: SUCESSO IA] Diagnóstico: Causa='{}', Justificação='{}'", causaFinal, justificacaoFinal);
 
         } catch (Exception e) {
+            if (DEBUG) {
+                System.out.printf("[TRIAGEM DEBUG] Modelo indisponível ou timeout (%s: %s). A recorrer à regra determinística sem IA (Fallback F4).%n",
+                        e.getClass().getSimpleName(), e.getMessage());
+            }
+
             // 3. Ativação Automática do Fallback Determinístico sem IA
             String motivoFalha = e.getClass().getSimpleName() + ": " + e.getMessage();
             logger.warn("[TRIAGEM: FALHA IA -> ATIVAR FALLBACK] Erro no modelo: {}. A acionar salvaguarda.", motivoFalha);
@@ -125,6 +141,12 @@ public class AnomalyClassifierService {
                 causaFinal,
                 justificacaoFinal
         );
+
+        if (DEBUG) {
+            System.out.println("[TRIAGEM DEBUG] Avaria a ser enviada para o operacional:");
+            System.out.println(classificadaEvent.toJson());
+            System.out.println();
+        }
 
         // 5. Publicar no RabbitMQ para consumo do ActionDispatcher
         if (publisher != null) {
