@@ -28,10 +28,10 @@ DS_TP2/
 │   │   ├── anomaly_classifier/   # Integração com LLM (Ollama/Mock), validação JSON e Fallback
 │   │   ├── decision_register/    # Auditoria obrigatória de todas as decisões e diagnósticos
 │   │   └── data/                 # Base de dados relacional SQLite: triagem.db
-│   └── app/                      # Aplicações executáveis: OperacionalApp, TriagemApp, BairroSolarCli
+│   └── app/                      # Aplicações executáveis: OperacionalApp, TriagemApp, BairroSolarCli, SimuladorApp
 ├── simulador_bairro/             # Simulador: Casas, Telhados, Gateways instáveis e fecho de períodos
 ├── evals/                        # Suite de Avaliação: 4 cenários JSON e EvalRunner.java
-└── tests/                        # 65 Testes automatizados (JUnit 5) cobrindo todos os módulos
+└── tests/                        # 67 Testes automatizados (JUnit 5) cobrindo todos os módulos
 ```
 
 ---
@@ -109,16 +109,51 @@ Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre 
 
 ### 🟢 3. Executar o Simulador do Bairro
 
-Injeta as leituras de produção e consumo, relatos de moradores, reenvios duplicados do gateway e o encerramento do período:
+O simulador injeta as leituras de produção e consumo, relatos de moradores, reenvios duplicados do gateway, medições atrasadas pós-fecho e o encerramento do período (`periodo.encerrado`).
 
-* **Opção A (IDE):** Abrir [simulador_bairro/SimulatorRunner.java] e clicar em **"Run"**.
-* **Opção B (Maven):**
+Tens duas formas de o executar:
+
+#### 🌟 Método 1: `SimuladorApp` (Recomendado — Menu Interativo & Períodos Dinâmicos)
+
+A aplicação [src/app/SimuladorApp.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2/src/app/SimuladorApp.java) carrega todos os cenários diretamente a partir dos ficheiros JSON de avaliação (`evals/cenarios/` e `simulador_bairro/cenarios/`), oferecendo um menu interativo e **adaptação dinâmica em memória**:
+
+* **O que permite fazer:**
+  1. **Evita Bloqueios por Idempotência:** Consulta a base de dados (`operacional.db`) e adapta automaticamente os IDs (`p_01`, `p_02`, `p_03`...) e o timestamp (`Instant.now()`), permitindo executar simulações consecutivas **sem precisar de apagar as bases de dados**!
+  2. **Cenário Completo de Saldo (F1) e Excedente (F2):** 3 etapas sequenciais que comprovam:
+     * Transição para Excedente com reenvio de duplicados e medições atrasadas pós-fecho (F1 e F2);
+     * Manutenção do estado de excedente (F2: sem reemissão de eventos, pois o estado não mudou);
+     * Transição para défice (F2: emissão de `excedente.terminado` para dois consumidores independentes: aviso e painel).
+  3. **Cenários de Triagem (F3):** Sujidade nos painéis (gera notificação de limpeza para a Casa 101), Avaria técnica no inversor (gera intervenção do gestor), Sombra temporária (ação: ignorar) e Tentativa de Prompt Injection (defesa com isolamento de tags).
+  4. **Cenário Base e Customizado:** Permite correr o cenário padrão do bairro ou qualquer ficheiro JSON personalizado.
+
+* **Como executar pelo IDE (Botão "Run"):**
+  1. No VS Code / IntelliJ, abre o ficheiro [src/app/SimuladorApp.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2/src/app/SimuladorApp.java).
+  2. Clica no botão **"Run"** que surge sobre a linha do método `public static void main(String[] args)`.
+
+* **Como executar pelo Terminal (PowerShell):**
   ```powershell
-  mvn test-compile exec:java -Dexec.mainClass="simulador_bairro.SimulatorRunner"
+  java -cp "target/classes;lib/*" app.SimuladorApp
   ```
-* **Opção C (Terminal Java direto):**
+
+* **Como executar via Maven:**
   ```powershell
-  java -cp "target/classes;lib/*" simulador_bairro.SimulatorRunner simulador_bairro/cenarios/cenario_base.json
+  mvn test-compile exec:java -Dexec.mainClass="app.SimuladorApp"
+  ```
+
+---
+
+#### Método 2: `SimulatorRunner` (Execução Direta de Ficheiro JSON Estático)
+
+Se preferires correr diretamente um ficheiro JSON estático sem menu interativo:
+
+* **Pelo IDE:** Abrir [src/simulador_bairro/SimulatorRunner.java](file:///c:/FCUL/1%20semestre/DS/DS_TP2/src/simulador_bairro/SimulatorRunner.java) e clicar em **"Run"** (carrega `cenario_base.json` por defeito).
+* **Pelo Terminal (passando o ficheiro pretendido):**
+  ```powershell
+  java -cp "target/classes;lib/*" simulador_bairro.SimulatorRunner evals/cenarios/saldo_e_excedente_f1_f2.json
+  ```
+* **Via Maven:**
+  ```powershell
+  mvn test-compile exec:java -Dexec.mainClass="simulador_bairro.SimulatorRunner" -Dexec.args="evals/cenarios/saldo_e_excedente_f1_f2.json"
   ```
 
 **O que deves observar nos terminais:**
@@ -377,8 +412,8 @@ java -cp "target/classes;target/test-classes;$jars" org.junit.platform.console.C
 
 **Resultado esperado:**
 ```text
-[ 65 tests found      ]
-[ 65 tests successful ]
+[ 67 tests found      ]
+[ 67 tests successful ]
 [  0 tests failed     ]
 ```
 
@@ -388,8 +423,8 @@ java -cp "target/classes;target/test-classes;$jars" org.junit.platform.console.C
 
 | Critério | Descrição | Como é Comprovado |
 | :--- | :--- | :--- |
-| **F1 — Saldo** | Ao receber `periodo.encerrado`, o saldo é calculado com as leituras recebidas até aí. Duplicados não contam duas vezes; valores atrasados não alteram saldos já fechados. | Demonstrado no `BalanceCalculatorTest` e no `SimulatorRunner` ao despejar leituras com `atrasada=1`. |
-| **F2 — Excedente** | Início e fim publicados só na transição de estado e recebidos por dois consumidores independentes com filas separadas. | Demonstrado no `SurplusWarningConsumerTest` e `SurplusPanelTest` (filas `warning_notificator_queue` e `panel_excedent_queue`). |
+| **F1 — Saldo** | Ao receber `periodo.encerrado`, o saldo é calculado com as leituras recebidas até aí. Duplicados não contam duas vezes; valores atrasados não alteram saldos já fechados. | Demonstrado no `BalanceCalculatorTest`, no cenário `evals/cenarios/saldo_e_excedente_f1_f2.json` e no `SimuladorApp` (Opção 1) ao despejar leituras com `atrasada=1`. |
+| **F2 — Excedente** | Início e fim publicados só na transição de estado e recebidos por dois consumidores independentes com filas separadas. | Demonstrado no `SurplusWarningConsumerTest`, `SurplusPanelTest` e no `SimuladorApp` (Opção 1) ao simular 3 períodos sequenciais no `saldo_e_excedente_f1_f2.json`. |
 | **F3 — Triagem** | Uma anomalia de cada causa com a ação certa. A tentativa de injeção no relato não altera a decisão. | Demonstrado nos cenários de `evals/` e `AnomalyClassifierTest` (100% de precisão nos evals). |
 | **F4 — Resiliência** | Perante falha, timeout ou indisponibilidade da IA, F1 e F2 continuam normalmente e a triagem aplica a salvaguarda determinística sem exceções não tratadas. | Demonstrado no teste de resiliência F4 do `EvalRunner` e no `AnomalyClassifierTest.testFallbackOmissaoAvariaQuandoIAFalha`. |
 
