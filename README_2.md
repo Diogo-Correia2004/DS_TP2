@@ -402,6 +402,7 @@ Seguindo estritamente a **Event-Driven Architecture (EDA)** descrita no [ARCHITE
 ### 1. Iniciar os Serviços no Docker
 ```powershell
 docker compose up -d
+docker compose up -d broker
 ```
 Verifica que os 3 contentores estão ativos e saudáveis:
 ```powershell
