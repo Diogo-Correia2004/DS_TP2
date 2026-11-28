@@ -51,7 +51,7 @@ DS_TP2/
 Na raiz do projeto, arranca o contentor do broker RabbitMQ:
 
 ```powershell
-docker compose up -d
+docker compose up -d broker
 ```
 
 * **Porta AMQP:** `5672` (comunicação entre os serviços Java)
