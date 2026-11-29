@@ -70,23 +70,6 @@ Todos os pontos de entrada do sistema possuem o método padrão `public static v
 > javac -encoding UTF-8 -cp "lib/*" -d target/classes (Get-ChildItem -Recurse src/*.java | ForEach-Object { $_.FullName })
 > ```
 
-> ⚠️ **AVISO IMPORTANTE (Evitar Processos Duplicados):**
-> O comando `docker compose up -d` arranca automaticamente **3 contentores**: o broker RabbitMQ, o `servico-operacional` e o `servico-triagem`.
-> **NUNCA corras o `OperacionalApp` ou o `TriagemApp` no teu IDE/terminal se os contentores correspondentes já estiverem a correr no Docker Desktop!**
-> Se o fizeres, terás duas instâncias a disputar as mesmas filas no RabbitMQ (mensagens divididas por *Round-Robin*) e conflitos de escrita nos ficheiros SQLite (`database is locked`).
-> 
-> **Tens de escolher uma de duas abordagens:**
-> * **Abordagem 1 (Tudo no Docker — Recomendada):** Deixa os contentores a correr no Docker Desktop. Para ver os prints/logs em tempo real, abre terminais e corre:
->   ```powershell
->   docker compose logs -f servico-operacional servico-triagem
->   ```
-> * **Abordagem 2 (Serviços no IDE/Terminal):** Mantém **apenas** o broker ligado no Docker e para os outros dois:
->   ```powershell
->   docker compose up -d broker
->   docker compose stop servico-operacional servico-triagem
->   ```
->   Depois sim, executa o `OperacionalApp` e o `TriagemApp` diretamente no teu IDE ou terminal.
-
 Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre **3 a 4 terminais** (ou separadores no terminal do VS Code) com o broker RabbitMQ a correr.
 
 ---
@@ -417,43 +400,40 @@ java -cp "target/classes;target/test-classes;$jars" org.junit.platform.console.C
 
 ---
 
-## 9. Como Executar Tudo via Docker (Arquitetura EDA Pura)
+## 9. Como Executar o Sistema (Arquitetura Distribuída EDA)
 
-Seguindo estritamente a **Event-Driven Architecture (EDA)** descrita no [ARCHITECTURE.md](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/ARCHITECTURE.md), os serviços correm isolados nos seus contentores Docker nativos e comunicam exclusivamente através de eventos no RabbitMQ (`bairro.solar.events`):
+Seguindo a **Event-Driven Architecture (EDA)** descrita no [ARCHITECTURE.md](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/ARCHITECTURE.md), o broker RabbitMQ corre no contentor Docker e os serviços de negócio operam de forma autónoma comunicando exclusivamente através de eventos no exchange `bairro.solar.events`:
 
-### 1. Iniciar os Serviços no Docker
+### 1. Iniciar o Broker RabbitMQ
 ```powershell
 docker compose up -d
 ```
-Verifica que os 3 contentores estão ativos e saudáveis:
+Verifica que o contentor do broker está ativo e saudável:
 ```powershell
 docker compose ps
 ```
+A consola web do RabbitMQ fica disponível em: [http://localhost:15672](http://localhost:15672) (`guest` / `guest`).
 
-### 2. Abrir a Consola Interativa do Bairro Solar via Docker
-Podes abrir a aplicação diretamente dentro do contentor (com terminal interativo `-it`):
-```powershell
-docker compose exec -it servico-operacional java -cp "target/classes:lib/*" app.BairroSolarCli
-```
+### 2. Iniciar os Serviços nos Terminais Locais
+* **Terminal 1 (Serviço Operacional):**
+  ```powershell
+  java -cp "target/classes;lib/*" app.OperacionalApp
+  ```
+* **Terminal 2 (Serviço de Triagem com IA simulada):**
+  ```powershell
+  $env:USE_FAKE_MODEL="true"
+  java -cp "target/classes;lib/*" app.TriagemApp
+  ```
 
-### 3. Executar Simulações de Cenários via Docker
-Para testar a reação dos serviços a qualquer cenário de teste:
-```powershell
-# Cenário de Sujidade (ativa notificação aos membros)
-docker compose exec servico-operacional java -cp "target/classes:lib/*" simulador_bairro.SimulatorRunner evals/cenarios/sujidade.json
-
-# Cenário de Avaria (ativa intervenção do gestor)
-docker compose exec servico-operacional java -cp "target/classes:lib/*" simulador_bairro.SimulatorRunner evals/cenarios/avaria.json
-
-# Cenário de Sombra
-docker compose exec servico-operacional java -cp "target/classes:lib/*" simulador_bairro.SimulatorRunner evals/cenarios/sombra.json
-```
-
-### 4. Acompanhar os Eventos em Tempo Real nos Logs do Docker
-Num segundo terminal, podes ver os eventos a serem consumidos e classificados pela IA:
-```powershell
-docker compose logs -f
-```
+### 3. Executar o Simulador ou a CLI
+* **Terminal 3 (Simulador Interativo):**
+  ```powershell
+  java -cp "target/classes;lib/*" app.SimuladorApp
+  ```
+* **Ou a Linha de Comandos da Comunidade (CLI):**
+  ```powershell
+  java -cp "target/classes;lib/*" app.BairroSolarCli
+  ```
 
 ---
 
@@ -472,7 +452,7 @@ docker compose logs -f
 Para limpar todas as bases de dados SQLite e esvaziar todas as filas de mensagens do RabbitMQ, simulando a primeira vez que o sistema corre:
 
 ```powershell
-.\scripts\reset_ambiente.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\reset_ambiente.ps1
 ```
 
 Ou manualmente num único comando:
