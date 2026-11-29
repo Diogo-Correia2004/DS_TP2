@@ -450,3 +450,8 @@ Para limpar todas as bases de dados SQLite e esvaziar todas as filas de mensagen
 powershell -ExecutionPolicy Bypass -File .\scripts\reset_ambiente.ps1
 ```
 No próximo arranque, o `DatabaseManager` recria automaticamente as bases de dados a partir dos ficheiros `.sql`, permitindo começar uma simulação limpa a partir do período `p_01`.
+
+## 12. GitHub
+O código e a documentação do trabalho estão disponíveis neste repositório: https://github.com/Diogo-Correia2004/DS_TP2.git
+
+
