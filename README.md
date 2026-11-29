@@ -65,11 +65,6 @@ Todos os pontos de entrada do sistema possuem o método padrão `public static v
 1. **Pelo IDE (VS Code / IntelliJ):** Basta abrir o ficheiro `.java` correspondente no editor e clicar no botão **"Run"** (ou "Run Java" no canto superior direito / CodeLens sobre o método `main`).
 2. **Via Linha de Comandos (PowerShell no Windows):** Utilizando `java -cp "target/classes;lib/*" ...` (no Windows o separador de classpath é o ponto e vírgula `;`).
 
-> 💡 **Nota sobre Compilação no Windows:** O projeto utiliza os ficheiros `.class` gerados em `target/classes/` e as bibliotecas em `lib/`. Caso alteres ficheiros `.java`, podes compilá-los diretamente pelo IDE (Run) ou via terminal:
-> ```powershell
-> javac -encoding UTF-8 -cp "lib/*" -d target/classes (Get-ChildItem -Recurse src/*.java | ForEach-Object { $_.FullName })
-> ```
-
 Para visualizar o fluxo completo de mensagens distribuídas em tempo real, abre **3 a 4 terminais** (ou separadores no terminal do VS Code) com o broker RabbitMQ a correr.
 
 ---
@@ -453,10 +448,5 @@ Para limpar todas as bases de dados SQLite e esvaziar todas as filas de mensagen
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\reset_ambiente.ps1
-```
-
-Ou manualmente num único comando:
-```powershell
-docker compose down -v; Remove-Item src/servico_operacional/data/*.db*, src/servico_triagem/data/*.db* -Force; docker compose up -d
 ```
 No próximo arranque, o `DatabaseManager` recria automaticamente as bases de dados a partir dos ficheiros `.sql`, permitindo começar uma simulação limpa a partir do período `p_01`.
