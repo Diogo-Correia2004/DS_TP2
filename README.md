@@ -452,6 +452,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\reset_ambiente.ps1
 No próximo arranque, o `DatabaseManager` recria automaticamente as bases de dados a partir dos ficheiros `.sql`, permitindo começar uma simulação limpa a partir do período `p_01`.
 
 ## 12. GitHub
-O código e a documentação do trabalho estão disponíveis neste repositório: https://github.com/Diogo-Correia2004/DS_TP2.git
+Para visualizar o trabalho e os commits efetuados no decorrer do desenvolvimento do mesmo, basta aceder ao repositório: https://github.com/Diogo-Correia2004/DS_TP2.git
 
 
