@@ -109,7 +109,7 @@ Tens duas formas de o executar:
 
 #### Método 1: `SimuladorApp` (Recomendado — Menu Interativo & Períodos Dinâmicos)
 
-A aplicação [SimuladorApp.java](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/src/app/SimuladorApp.java) carrega todos os cenários diretamente a partir dos ficheiros JSON de avaliação (`evals/cenarios/` e `simulador_bairro/cenarios/`), oferecendo um menu interativo e **adaptação dinâmica em memória**:
+A aplicação [SimuladorApp.java] carrega todos os cenários diretamente a partir dos ficheiros JSON de avaliação (`evals/cenarios/` e `simulador_bairro/cenarios/`), oferecendo um menu interativo e **adaptação dinâmica em memória**:
 
 * **O que permite fazer:**
   1. **Evita Bloqueios por Idempotência:** Consulta a base de dados (`operacional.db`) e adapta automaticamente os IDs (`p_01`, `p_02`, `p_03`...) e o timestamp (`Instant.now()`), permitindo executar simulações consecutivas **sem precisar de apagar as bases de dados**!
@@ -402,7 +402,7 @@ java -cp "target/classes;target/test-classes;$jars" org.junit.platform.console.C
 
 ## 9. Como Executar o Sistema (Arquitetura Distribuída EDA)
 
-Seguindo a **Event-Driven Architecture (EDA)** descrita no [ARCHITECTURE.md](file:///c:/Users/Diogo%20Correia/Documents/FCUL_Mestrado/DesignSoftware/Trabalho2/DS_TP2/ARCHITECTURE.md), o broker RabbitMQ corre no contentor Docker e os serviços de negócio operam de forma autónoma comunicando exclusivamente através de eventos no exchange `bairro.solar.events`:
+Seguindo a **Event-Driven Architecture (EDA)** descrita no [ARCHITECTURE.md], o broker RabbitMQ corre no contentor Docker e os serviços de negócio operam de forma autónoma comunicando exclusivamente através de eventos no exchange `bairro.solar.events`:
 
 ### 1. Iniciar o Broker RabbitMQ
 ```powershell
